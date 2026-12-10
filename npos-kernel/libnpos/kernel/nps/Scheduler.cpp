@@ -86,3 +86,17 @@ void Scheduler::trampoline()
     for(;;)
         NPOS_ctxSwitch(&self->stackPointer, active->stackPointer);   // nikt już tu nie wróci
 }
+
+void Scheduler::yield()
+{
+    Fiber* self = active->current;
+    NPOS_ctxSwitch(&self->stackPointer, active->stackPointer);
+}
+
+void Scheduler::sleep(Tick ticks)
+{
+    Fiber* self = active->current;
+    self->wakeupTime = active->tickSource.getTick() + ticks;
+    self->state = Fiber::State::SLEEPING;
+    yield();
+}

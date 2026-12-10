@@ -30,7 +30,9 @@ internal_library_names = \
 
 # Project subprograms
 program_names = \
-examples/two-contexts
+examples/two-contexts \
+examples/priorities \
+examples/sleep \
 
 # Project libraries
 library_names = \

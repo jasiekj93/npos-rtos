@@ -57,10 +57,10 @@ namespace npos::kernel::nps
     };
 
     template <size_t SIZE>
-    class StaticFiber : public Fiber
+    class FiberStatic : public Fiber
     {
     public:
-        StaticFiber(etl::string_view name, Entry entry, void* arg, Priority priority = 0)
+        FiberStatic(etl::string_view name, Entry entry, void* arg, Priority priority = 0)
             : Fiber(name, stack, entry, arg, priority) {}
 
     private:
@@ -71,7 +71,7 @@ namespace npos::kernel::nps
     {
         bool operator()(const Fiber* lhs, const Fiber* rhs) const
         {
-            return lhs->getPriority() < rhs->getPriority();
+            return lhs->getPriority() > rhs->getPriority();
         }
     };
 }

@@ -26,7 +26,15 @@ namespace npos::kernel::nps
         bool add(Fiber& fiber);        
         void run();
 
-        inline auto* getActive() { return active; }
+        inline static auto* getCurrentFiber() { return active ? active->current : nullptr; }
+
+        /**
+         * @brief Yields execution from the current fiber back to the scheduler.
+         * 
+         */
+        static void yield();
+
+        static void sleep(Tick ticks);
 
     protected:
         /**
@@ -35,6 +43,14 @@ namespace npos::kernel::nps
          * 
          */
         static void trampoline();
+
+
+        // /**
+        //  * @brief Calls sleep for the current fiber for the specified number of ticks.
+        //  * 
+        //  * @param ticks  Number of ticks to sleep.
+        //  */
+        // static void sleep(Tick ticks);
 
         Fiber* pickReadyFiber();
         void inspectFiberStack(Fiber&);
@@ -47,5 +63,17 @@ namespace npos::kernel::nps
         TickSource& tickSource;
         Fiber* current = nullptr;
         void* stackPointer = nullptr;
+    };
+
+    template<size_t N>
+    class SchedulerStatic : public Scheduler
+    {
+    public:
+        SchedulerStatic(TickSource& tickSource)
+            : Scheduler(fibersStatic, tickSource) 
+        {}
+
+    private:
+        FiberStorage<N> fibersStatic;
     };
 }
