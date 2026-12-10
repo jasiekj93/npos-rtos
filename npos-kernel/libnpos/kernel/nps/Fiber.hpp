@@ -9,6 +9,8 @@
 #include <etl/string_view.h>
 #include <etl/span.h>
 
+#include <libnpos/kernel/Tick.hpp>
+
 namespace npos::kernel::nps
 {
     class Fiber
@@ -35,6 +37,15 @@ namespace npos::kernel::nps
 
         friend class Scheduler;
 
+        enum class State
+        {
+            READY,
+            SLEEPING,
+            BLOCKED
+        };
+
+        State state = State::READY;
+
         etl::string_view name;
         etl::span<uint32_t> stack;
         Entry entry;
@@ -42,6 +53,7 @@ namespace npos::kernel::nps
         Priority priority;
         void* stackPointer = nullptr;        // zapisany sp, gdy fiber nie działa (tu leży jego "zakładka")
         bool finished = false;
+        Tick wakeupTime = 0;
     };
 
     template <size_t SIZE>
@@ -53,5 +65,13 @@ namespace npos::kernel::nps
 
     private:
         alignas(16) uint32_t stack[SIZE];
+    };
+
+    struct CompareFibers : public etl::binary_function<Fiber, Fiber, bool>
+    {
+        bool operator()(const Fiber* lhs, const Fiber* rhs) const
+        {
+            return lhs->getPriority() < rhs->getPriority();
+        }
     };
 }

@@ -1,0 +1,88 @@
+#include "Scheduler.hpp"
+
+#include <libnpos/kernel/nps/Ctx.hpp>
+
+using namespace npos::kernel;
+using namespace npos::kernel::nps;
+
+Scheduler::Scheduler(FiberStorageInt& fibers, TickSource& tickSource)
+    : fibers(fibers)
+    , tickSource(tickSource)
+    , current(nullptr)
+    , stackPointer(nullptr)
+{
+}
+
+bool Scheduler::add(Fiber& fiber)
+{
+    if(fibers.full())
+        return false;
+        
+    fiber.stackPointer = NPOS_ctxInit(fiber.stack.data(), fiber.stack.size(), &Scheduler::trampoline);
+    fibers.push_back(&fiber);
+
+    return true;
+}
+
+void Scheduler::run()
+{
+    if(fibers.empty())
+        return;
+
+    active = this;
+    etl::sort(fibers.begin(), fibers.end(), CompareFibers{});
+
+    while(true)
+    {
+        if(Fiber* fiber = pickReadyFiber(); fiber != nullptr)
+        {
+            current = fiber;
+            NPOS_ctxSwitch(&stackPointer, fiber->stackPointer);   // wracamy tu, gdy fiber zrobi yield/sleep/wait lub się skończy
+            current = nullptr;
+            inspectFiberStack(*fiber);
+        }
+    }
+
+    active = nullptr;
+}
+
+Fiber* Scheduler::pickReadyFiber()
+{
+    for(auto& fiber : fibers)
+    {
+        if(fiber->finished)
+            continue;
+
+        if(fiber->state == Fiber::State::SLEEPING and isWakeupFiberReached(*fiber))
+            fiber->state = Fiber::State::READY;
+
+        if(fiber->state == Fiber::State::READY)
+            return fiber;
+    }
+
+    return nullptr;
+}
+
+void Scheduler::inspectFiberStack(Fiber& fiber)
+{
+    if(fiber.isStackOverflowed())
+    {
+        fiber.finished = true;     // uszkodzonego fibera nie wolno już uruchamiać
+        // raise(fiber, Fault::STACK_OVERFLOW);
+    }
+}
+
+bool Scheduler::isWakeupFiberReached(Fiber& fiber)
+{
+    return tickSource.getTick() >= fiber.wakeupTime;
+}
+
+void Scheduler::trampoline()
+{
+    Fiber* self = active->current;
+    self->entry(self->argument);
+    self->finished = true;
+
+    for(;;)
+        NPOS_ctxSwitch(&self->stackPointer, active->stackPointer);   // nikt już tu nie wróci
+}
