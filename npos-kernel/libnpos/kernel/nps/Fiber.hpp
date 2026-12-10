@@ -29,7 +29,7 @@ namespace npos::kernel::nps
         inline auto getStackFree() const { return getStackSize() - getStackUsed(); }
         bool isStackOverflowed() const;
 
-    private:
+    protected:
         static constexpr uint32_t STACK_FILL = 0xDEADBEEF;
         static constexpr uint32_t STACK_GUARD = 0xFEEDFACE;
         static constexpr size_t GUARD_WORDS = 4;

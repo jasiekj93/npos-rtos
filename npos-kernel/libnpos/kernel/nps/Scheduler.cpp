@@ -74,7 +74,7 @@ void Scheduler::inspectFiberStack(Fiber& fiber)
 
 bool Scheduler::isWakeupFiberReached(Fiber& fiber)
 {
-    return tickSource.getTick() >= fiber.wakeupTime;
+    return static_cast<int32_t>(tickSource.getTick() - fiber.wakeupTime) >= 0;
 }
 
 void Scheduler::trampoline()

@@ -19,6 +19,8 @@ namespace npos::kernel::ipc
         using Status = uint8_t;
         using Type = uint16_t;
 
+        static constexpr Status RECIPIENT_NOT_FOUND = 255;
+
         struct Input
         {
             struct Open
@@ -106,7 +108,6 @@ namespace npos::kernel::ipc
         };
 
         PortId sender = NULL_PORT;
-        Oid recipient = NULL_OID;
         Type type;
 
         Input input;
