@@ -24,6 +24,11 @@ namespace npos::kernel::nps
         Scheduler(FiberStorageInt&, TickSource&);
 
         bool add(Fiber& fiber);        
+
+        /**
+         * @brief Runs the fibers. Returns when all of them are finished (also those stopped because of a stack overflow).
+         * Without fibers it returns at once. Fibers that wait for something that never comes keep it running.
+         */
         void run();
 
         inline static auto* getCurrentFiber() { return active ? active->current : nullptr; }
@@ -53,6 +58,7 @@ namespace npos::kernel::nps
         // static void sleep(Tick ticks);
 
         Fiber* pickReadyFiber();
+        bool areAllFibersFinished() const;
         void inspectFiberStack(Fiber&);
         bool isWakeupFiberReached(Fiber&);
         

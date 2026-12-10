@@ -10,7 +10,6 @@
 
 #include <libnpos/kernel/nps/Fiber.hpp>
 #include <libnpos/kernel/ipc/Message.hpp>
-#include <libnpos/kernel/ipc/Bus.hpp>
 
 namespace npos::kernel::ipc
 {
@@ -22,8 +21,7 @@ namespace npos::kernel::ipc
         template <size_t N>
         using MessageQueue = etl::queue<Message*, N>;
 
-        Port(etl::string_view name, etl::span<uint32_t> stack, Priority priority = 0,
-            MessageQueueInt&, Bus& bus);        
+        Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, Priority priority = 0);
 
         virtual void process() = 0;
 
@@ -31,7 +29,7 @@ namespace npos::kernel::ipc
         inline void setId(PortId newId) { id = newId; }
 
     protected:
-        void send(Message* message, PortId recipient);
+        void send(Message& message, PortId recipient);
         void receive(Message** message);
         void respond(Message* message);
         
@@ -39,8 +37,7 @@ namespace npos::kernel::ipc
         friend class SystemBus;
 
         MessageQueueInt& messageQueue;
-        PortId id;
-        Bus& bus;
+        PortId id = NULL_PORT;
         bool receiving = false;
     };
 
@@ -48,8 +45,8 @@ namespace npos::kernel::ipc
     class PortStatic : public Port
     {
     public:
-        PortStatic(etl::string_view name, Priority priority = 0, Bus& bus)
-            : Port(name, etl::span<uint32_t>(stack, STACK), priority, messageQueueStatic, bus)
+        PortStatic(etl::string_view name, Priority priority = 0)
+            : Port(name, etl::span<uint32_t>(stack, STACK), messageQueueStatic, priority)
         {
         }
         

@@ -32,7 +32,7 @@ void Scheduler::run()
     active = this;
     etl::sort(fibers.begin(), fibers.end(), CompareFibers{});
 
-    while(true)
+    while(not areAllFibersFinished())
     {
         if(Fiber* fiber = pickReadyFiber(); fiber != nullptr)
         {
@@ -44,6 +44,17 @@ void Scheduler::run()
     }
 
     active = nullptr;
+}
+
+bool Scheduler::areAllFibersFinished() const
+{
+    for(const auto* fiber : fibers)
+    {
+        if(not fiber->finished)
+            return false;
+    }
+
+    return true;
 }
 
 Fiber* Scheduler::pickReadyFiber()

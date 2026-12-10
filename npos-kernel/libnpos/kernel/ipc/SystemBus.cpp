@@ -7,34 +7,56 @@ SystemBus::SystemBus(PortStorageInt& ports, PortId startId)
     : ports(ports)
     , startId(startId)
 {
+    makeActive();
 }
 
 bool SystemBus::add(Port& port)
 {
-    if(ports.full())
+    size_t id = static_cast<size_t>(startId) + ports.size();
+
+    // NULL_PORT is reserved, so it can't be given to a port.
+    if(ports.full() or id >= NULL_PORT)
         return false;
 
-    assignPortId(port);
+    port.setId(static_cast<PortId>(id));
     ports.push_back(&port);
     return true;
 }
 
-bool SystemBus::send(Message *message, PortId recipient)
+void SystemBus::makeActive()
 {
-    Port* port = findPort(recipient);
+    active = this;
+}
+
+Port* SystemBus::findPort(PortId id)
+{
+    if(id < startId)
+        return nullptr;
+
+    size_t index = static_cast<size_t>(id) - startId;
+    return index < ports.size() ? ports[index] : nullptr;
+}
+
+bool SystemBus::send(Message* message, PortId recipient)
+{
+    if(active == nullptr)
+        return false;
+
+    Port* port = active->findPort(recipient);
 
     if(port == nullptr)
         return false;
 
     if(port->messageQueue.full())
     {
-        if(portQueueFullCallback)
-            portQueueFullCallback(*port);
+        if(active->portQueueFullCallback)
+            active->portQueueFullCallback(*port);
         return false;
     }
 
     port->messageQueue.push(message);
 
+    // Only a port that waits in receive() is woken up here. One that waits for a response is not.
     if(port->state == Port::State::BLOCKED and port->receiving)
         port->state = Port::State::READY;
 
@@ -43,11 +65,12 @@ bool SystemBus::send(Message *message, PortId recipient)
 
 void SystemBus::respond(Message* message)
 {
-    Port* port = findPort(message->sender);
+    if(active == nullptr)
+        return;
 
-    if(port != nullptr)
-    {
-        if(port->state == Port::State::BLOCKED and not port->receiving)
-            port->state = Port::State::READY;
-    }
+    Port* port = active->findPort(message->sender);
+
+    // A port that waits in receive() is not woken up by a response, there would be no message to take.
+    if(port != nullptr and port->state == Port::State::BLOCKED and not port->receiving)
+        port->state = Port::State::READY;
 }

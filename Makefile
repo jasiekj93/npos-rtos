@@ -33,6 +33,7 @@ program_names = \
 examples/two-contexts \
 examples/priorities \
 examples/sleep \
+examples/message-passing \
 
 # Project libraries
 library_names = \

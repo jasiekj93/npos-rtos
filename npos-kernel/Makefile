@@ -21,6 +21,7 @@ external_dir := $(project_dir)/external
 cxx_sources :=  \
 $(wildcard libnpos/kernel/*.cpp) \
 $(wildcard libnpos/kernel/nps/*.cpp) \
+$(wildcard libnpos/kernel/ipc/*.cpp) \
 port/$(PLATFORM)/ctxInit.cpp \
 
 # c_sources := \

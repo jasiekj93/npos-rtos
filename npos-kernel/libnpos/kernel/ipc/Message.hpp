@@ -20,6 +20,7 @@ namespace npos::kernel::ipc
         using Type = uint16_t;
 
         static constexpr Status RECIPIENT_NOT_FOUND = 255;
+        static constexpr Status MESSAGE_NOT_SUPPORTED = 254;
 
         struct Input
         {

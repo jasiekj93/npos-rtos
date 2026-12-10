@@ -1,6 +1,7 @@
 #include "Port.hpp"
 
 #include <libnpos/kernel/nps/Scheduler.hpp>
+#include <libnpos/kernel/ipc/SystemBus.hpp>
 
 using namespace npos::kernel;
 using namespace npos::kernel::ipc;
@@ -10,25 +11,23 @@ static void mapToProcess(void* arg)
     static_cast<Port*>(arg)->process();
 }
 
-Port::Port(etl::string_view name, etl::span<uint32_t> stack, Priority priority,
-    MessageQueueInt& messageQueue, Bus& bus)
+Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& messageQueue, Priority priority)
     : nps::Fiber(name, stack, &mapToProcess, this, priority)
     , messageQueue(messageQueue)
-    , bus(bus)
 {
 }
 
-void Port::send(Message *message, PortId recipient)
+void Port::send(Message& message, PortId recipient)
 {
-    message->sender = id;
+    message.sender = id;
 
-    if(bus.send(message, recipient))
+    if(SystemBus::send(&message, recipient))
     {
         state = State::BLOCKED;
         nps::Scheduler::yield();
     }
     else
-        message->output.status = Message::RECIPIENT_NOT_FOUND;
+        message.output.status = Message::RECIPIENT_NOT_FOUND;
 }
 
 void Port::receive(Message** message)
@@ -53,5 +52,5 @@ void Port::receive(Message** message)
 
 void Port::respond(Message* message)
 {
-    bus.respond(message);
+    SystemBus::respond(message);
 }
