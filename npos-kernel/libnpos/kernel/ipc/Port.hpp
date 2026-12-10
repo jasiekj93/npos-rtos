@@ -43,4 +43,19 @@ namespace npos::kernel::ipc
         Bus& bus;
         bool receiving = false;
     };
+
+    template<size_t STACK, size_t MESSAGE_QUEUE>
+    class PortStatic : public Port
+    {
+    public:
+        PortStatic(etl::string_view name, Priority priority = 0, Bus& bus)
+            : Port(name, etl::span<uint32_t>(stack, STACK), priority, messageQueueStatic, bus)
+        {
+        }
+        
+    private:
+        MessageQueue<MESSAGE_QUEUE> messageQueueStatic;
+        alignas(16) uint32_t stack[STACK];
+    };
+
 }
