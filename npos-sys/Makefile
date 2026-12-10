@@ -20,6 +20,8 @@ external_dir := $(project_dir)/external
 # Sources 
 cxx_sources :=  \
 $(wildcard libnpos/sys/*.cpp) \
+$(wildcard libnpos/sys/lookup/*.cpp) \
+$(wildcard libnpos/sys/fs/*.cpp) \
 
 # c_sources := \
 
@@ -28,8 +30,7 @@ $(wildcard libnpos/sys/*.cpp) \
 # Includes
 cxx_includes := \
 -I. \
--I$(project_dir)/libnpos/kernel/nps \
--I$(project_dir)/libnpos/kernel/ipc \
+-I$(project_dir)/npos-kernel \
 
 # Defines
 cxx_defs := \
@@ -41,9 +42,11 @@ cxx_defs := \
 #	e.g. if include flag is '-I$(external_dir)/libFoo'
 #	write 'libFoo'
 export external_library_include_path = \
+etl/include \
 
 # 	for testing purpose - use only PC 32-bit version
 export external_library_flags = \
+-lnpos-kernel \
 
 # 	for testing purposes - use only PC 32-bit version
 #	e.g. if link flag is '-L$(external_dir)/libFoo/lib'

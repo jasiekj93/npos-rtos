@@ -38,6 +38,7 @@ examples/message-passing \
 # Project libraries
 library_names = \
 npos-kernel \
+npos-sys \
 
 # optimalization flags
 # export debug_optimalization := 
@@ -49,5 +50,6 @@ include $(make_dir)/Main.mk
 # Enter the internal library or program dependencies (by directory name)
 # 	E.g.: if libproject-a depends on libproject-b write the line above:
 #	libproject-a: libproject-b
+npos-sys: npos-kernel
 
 # Custom targets

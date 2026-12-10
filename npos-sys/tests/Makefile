@@ -14,10 +14,13 @@ external_dir := $(project_dir)/external
 # Sources 
 cxx_sources :=  \
 $(wildcard *.cpp) \
+$(wildcard lookup/*.cpp) \
+$(wildcard fs/*.cpp) \
 
 # Includes
 cxx_includes := \
 -I. \
+-I$(project_dir)/npos-kernel \
 
 # Defines
 cxx_defs := \

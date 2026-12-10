@@ -1,5 +1,7 @@
 #include "SystemBus.hpp"
 
+#include <libnpos/kernel/nps/Scheduler.hpp>
+
 using namespace npos::kernel;
 using namespace npos::kernel::ipc;
 
@@ -35,6 +37,23 @@ Port* SystemBus::findPort(PortId id)
 
     size_t index = static_cast<size_t>(id) - startId;
     return index < ports.size() ? ports[index] : nullptr;
+}
+
+Port* SystemBus::getCurrentPort()
+{
+    auto* fiber = nps::Scheduler::getCurrentFiber();
+
+    if(active == nullptr or fiber == nullptr)
+        return nullptr;
+
+    // Comparing pointers to the base class: no downcast of an arbitrary fiber is needed.
+    for(auto* port : active->ports)
+    {
+        if(static_cast<nps::Fiber*>(port) == fiber)
+            return port;
+    }
+
+    return nullptr;
 }
 
 bool SystemBus::send(Message* message, PortId recipient)

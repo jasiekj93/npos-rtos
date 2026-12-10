@@ -31,6 +31,12 @@ namespace npos::kernel::nps
          */
         void run();
 
+        /**
+         * @brief Makes run() return after the fiber that called it gives control back (the fibers stay as they are).
+         * For tests and for shutting a system down, a fiber that never ends would otherwise keep run() forever.
+         */
+        static void stop();
+
         inline static auto* getCurrentFiber() { return active ? active->current : nullptr; }
 
         /**
@@ -69,6 +75,7 @@ namespace npos::kernel::nps
         TickSource& tickSource;
         Fiber* current = nullptr;
         void* stackPointer = nullptr;
+        bool stopRequested = false;
     };
 
     template<size_t N>

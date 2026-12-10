@@ -30,9 +30,10 @@ void Scheduler::run()
         return;
 
     active = this;
+    stopRequested = false;
     etl::sort(fibers.begin(), fibers.end(), CompareFibers{});
 
-    while(not areAllFibersFinished())
+    while(not stopRequested and not areAllFibersFinished())
     {
         if(Fiber* fiber = pickReadyFiber(); fiber != nullptr)
         {
@@ -102,6 +103,12 @@ void Scheduler::yield()
 {
     Fiber* self = active->current;
     NPOS_ctxSwitch(&self->stackPointer, active->stackPointer);
+}
+
+void Scheduler::stop()
+{
+    active->stopRequested = true;
+    yield();
 }
 
 void Scheduler::sleep(Tick ticks)

@@ -53,6 +53,9 @@ namespace npos::kernel::ipc
         // Wakes up the sender of the message when it waits for the response.
         static void respond(Message*);
 
+        // The port whose fiber is running now. Null when the running fiber is not a port or the bus is not active.
+        static Port* getCurrentPort();
+
     protected:
         Port* findPort(PortId);
 

@@ -28,7 +28,7 @@ namespace npos::kernel::ipc
         inline auto getId() const { return id; }
         inline void setId(PortId newId) { id = newId; }
 
-    protected:
+        // Blocking calls, they have to be called from the fiber of this port (process() or the functions it calls).
         void send(Message& message, PortId recipient);
         void receive(Message** message);
         void respond(Message* message);
