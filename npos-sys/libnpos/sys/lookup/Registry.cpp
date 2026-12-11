@@ -72,7 +72,7 @@ size_t Registry::getConsumedLength(const Entry& mountPath)
 
 bool Registry::isValid(msg::Kind kind, etl::string_view name)
 {
-    if(name.empty() or name.size() > MAX_NAME_LENGTH)
+    if(name.empty() or name.size() > sys::MAX_PATH_LENGTH)
         return false;
 
     if(kind == msg::Kind::DEVICE)

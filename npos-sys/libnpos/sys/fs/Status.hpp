@@ -8,15 +8,15 @@
 
 #include <libnpos/kernel/ipc/Message.hpp>
 
-namespace npos::sys::fs::msg
+namespace npos::sys::fs
 {
     enum Status : kernel::ipc::Message::Status
     {
         SUCCESS = 0,
-        NO_ENTRY,               // there is no such file
-        ENTRY_EXISTS,           // the file exists, and the flags say it must not (EXCLUSIVE)
+        NO_ENTRY,               
+        ENTRY_EXISTS,          
         IS_A_DIRECTORY,
-        NO_MEMORY,              // too many files are open
+        NO_MEMORY,              
         IO_ERROR,
         INVALID_PARAMETER,
     };

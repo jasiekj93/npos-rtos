@@ -50,13 +50,15 @@ TEST(Registry, RejectsInvalidNames)
     CHECK_EQUAL(msg::INVALID_NAME, registry.add(msg::Kind::PATH, "", oid(3)));
     CHECK_EQUAL(msg::INVALID_NAME, registry.add(msg::Kind::PATH, "ram", oid(3)));
     CHECK_EQUAL(msg::INVALID_NAME, registry.add(msg::Kind::PATH, "/ram/", oid(3)));
-    CHECK_EQUAL(msg::INVALID_NAME, registry.add(msg::Kind::DEVICE, "0123456789012345678901234567890123", oid(3)));
+    etl::string<npos::sys::MAX_PATH_LENGTH + 1> tooLong(npos::sys::MAX_PATH_LENGTH + 1, 'a');
+    CHECK_EQUAL(msg::INVALID_NAME, registry.add(msg::Kind::DEVICE, tooLong, oid(3)));
     CHECK_EQUAL(0, registry.size());
 }
 
 TEST(Registry, AcceptsTheLongestName)
 {
-    CHECK_EQUAL(msg::SUCCESS, registry.add(msg::Kind::DEVICE, "01234567890123456789012345678901", oid(3)));
+    etl::string<npos::sys::MAX_PATH_LENGTH> longest(npos::sys::MAX_PATH_LENGTH, 'a');
+    CHECK_EQUAL(msg::SUCCESS, registry.add(msg::Kind::DEVICE, longest, oid(3)));
 }
 
 TEST(Registry, ReportsAFullRegistry)

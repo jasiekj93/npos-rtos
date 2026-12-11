@@ -8,7 +8,7 @@ namespace npos::sys::fs
 {
     namespace file
     {
-        etl::optional<kernel::ipc::Oid> open(etl::string_view name, Flags flags)
+        etl::optional<kernel::ipc::Oid> open(etl::string_view name, Flags flags, Status& status)
         {
             auto* port = kernel::ipc::SystemBus::getCurrentPort();
 
@@ -26,7 +26,8 @@ namespace npos::sys::fs
             msg::file::Open message(name, flags);
             port->send(message, filesystem.port);
 
-            if(message.getStatus() != msg::SUCCESS)
+            status = message.getStatus();
+            if(status != Status::SUCCESS)
                 return etl::nullopt;
 
             return message.getFile();

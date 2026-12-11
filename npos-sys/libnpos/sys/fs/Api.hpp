@@ -8,12 +8,18 @@
 
 #include <etl/string.h>
 #include <etl/optional.h>
+#include <etl/span.h>
 
 #include <libnpos/kernel/ipc/Oid.hpp>
 #include <libnpos/sys/fs/Flags.hpp>
+#include <libnpos/sys/fs/Status.hpp>
+#include <libnpos/sys/fs/Info.hpp>
 
 namespace npos::sys::fs
 {
+    using File = kernel::ipc::Oid;
+    using Dir = kernel::ipc::Oid;
+
     namespace file
     {
         /**
@@ -23,6 +29,22 @@ namespace npos::sys::fs
          * @return Oid of the open file, or nothing when the caller is not a port, the Lookup does not run,
          * no filesystem covers the path or the filesystem refused. The reason is not reported yet.
          */
-        etl::optional<kernel::ipc::Oid> open(etl::string_view name, Flags);
+        Status open(File&, etl::string_view path, Flags);
+        Status close(File&);
+        Status remove(etl::string_view path);
+
+        Status read(File&, etl::span<uint8_t> buffer, size_t maxLength);
+        Status write(File&, etl::span<const uint8_t> buffer);
+    }
+
+    namespace dir
+    {
+        Status open(Dir&, etl::string_view path);
+        Status close(Dir&);
+
+        Status read(Dir&, Info& entry);
+        Status make(etl::string_view path);
+        Status remove(etl::string_view path);
+         
     }
 }

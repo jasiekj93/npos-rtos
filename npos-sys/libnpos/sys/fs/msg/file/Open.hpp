@@ -11,7 +11,7 @@
 #include <libnpos/kernel/ipc/Message.hpp>
 #include <libnpos/sys/fs/Flags.hpp>
 #include <libnpos/sys/fs/msg/Type.hpp>
-#include <libnpos/sys/fs/msg/Status.hpp>
+#include <libnpos/sys/fs/Status.hpp>
 
 namespace npos::sys::fs::msg::file
 {
@@ -54,15 +54,17 @@ namespace npos::sys::fs::msg::file
             return *this;
         }
 
-        inline msg::Status getStatus() const
+        inline fs::Status getStatus() const
         {
-            return static_cast<msg::Status>(this->output.status);
+            return static_cast<fs::Status>(this->output.status);
         }
 
-        inline Open& setStatus(msg::Status status)
+        inline Open& setStatus(fs::Status status)
         {
-            this->output.status = status;
+            this->output.status = static_cast<kernel::ipc::Message::Status>(status);
             return *this;
         }
     };
+
+    static_assert(sizeof(Open) == sizeof(kernel::ipc::Message));
 }

@@ -11,6 +11,7 @@
 #include <etl/vector.h>
 
 #include <libnpos/kernel/ipc/Oid.hpp>
+#include <libnpos/sys/Path.hpp>
 #include <libnpos/sys/lookup/msg/Type.hpp>
 #include <libnpos/sys/lookup/msg/Status.hpp>
 
@@ -23,12 +24,10 @@ namespace npos::sys::lookup
     class Registry
     {
     public:
-        static constexpr size_t MAX_NAME_LENGTH = 32;
-
         struct Entry
         {
             msg::Kind kind = msg::Kind::DEVICE;
-            etl::string<MAX_NAME_LENGTH> name;
+            Path name;
             kernel::ipc::Oid oid = kernel::ipc::NULL_OID;
         };
 

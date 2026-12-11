@@ -43,6 +43,9 @@ namespace
         etl::optional<ipc::Oid> missing;
         etl::optional<ipc::Oid> relative;
         etl::optional<ipc::Oid> noFilesystem;
+
+        fs::Status etcStatus = fs::IO_ERROR;
+        fs::Status missingStatus = fs::SUCCESS;
     };
 
     Results results;
@@ -70,9 +73,9 @@ namespace
                 notes.lastFlags = request.getFlags();
 
                 if(request.getPath() == "/ram/missing")
-                    request.setStatus(fs::msg::NO_ENTRY);
+                    request.setStatus(fs::NO_ENTRY);
                 else
-                    request.setFile({getId(), file}).setStatus(fs::msg::SUCCESS);
+                    request.setFile({getId(), file}).setStatus(fs::SUCCESS);
 
                 respond(message);
             }
@@ -91,11 +94,13 @@ namespace
 
         void process() override
         {
-            results.etc = fs::file::open("/etc/a.txt", fs::READ_ONLY);
-            results.ramFile = fs::file::open("/ram/b.txt", static_cast<fs::Flags>(fs::READ_WRITE | fs::CREATE));
-            results.ramRoot = fs::file::open("/ram", fs::READ_ONLY);
-            results.missing = fs::file::open("/ram/missing", fs::READ_ONLY);
-            results.relative = fs::file::open("relative.txt", fs::READ_ONLY);
+            fs::Status status = fs::SUCCESS;
+
+            results.etc = fs::file::open("/etc/a.txt", fs::READ_ONLY, results.etcStatus);
+            results.ramFile = fs::file::open("/ram/b.txt", static_cast<fs::Flags>(fs::READ_WRITE | fs::CREATE), status);
+            results.ramRoot = fs::file::open("/ram", fs::READ_ONLY, status);
+            results.missing = fs::file::open("/ram/missing", fs::READ_ONLY, results.missingStatus);
+            results.relative = fs::file::open("relative.txt", fs::READ_ONLY, status);
 
             nps::Scheduler::stop();
         }
@@ -108,14 +113,16 @@ namespace
 
         void process() override
         {
-            results.noFilesystem = fs::file::open("/etc/a.txt", fs::READ_ONLY);
+            fs::Status status = fs::SUCCESS;
+            results.noFilesystem = fs::file::open("/etc/a.txt", fs::READ_ONLY, status);
             nps::Scheduler::stop();
         }
     };
 
     void notAPort(void*)
     {
-        results.noFilesystem = fs::file::open("/etc/a.txt", fs::READ_ONLY);
+        fs::Status status = fs::SUCCESS;
+        results.noFilesystem = fs::file::open("/etc/a.txt", fs::READ_ONLY, status);
         nps::Scheduler::stop();
     }
 }
@@ -156,6 +163,7 @@ TEST(FileOpen, SendsTheRequestToTheFilesystemWithTheLongestMountPath)
 
     CHECK(results.etc.has_value());
     CHECK((ipc::Oid{1, 11} == results.etc.value()));
+    CHECK_EQUAL(fs::SUCCESS, results.etcStatus);
 
     CHECK(results.ramFile.has_value());
     CHECK((ipc::Oid{2, 22} == results.ramFile.value()));
@@ -238,6 +246,7 @@ TEST(FileOpen, ReturnsNothingWhenTheFilesystemRefuses)
     scheduler.run();
 
     CHECK(not results.missing.has_value());
+    CHECK_EQUAL(fs::NO_ENTRY, results.missingStatus);
 }
 
 TEST(FileOpen, ReturnsNothingWithoutSendingWhenNoFilesystemCoversThePath)

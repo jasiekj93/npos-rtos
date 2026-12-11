@@ -22,6 +22,7 @@ export docs_dir := docs
 # External libraries
 external_names = \
 CppUTest \
+littlefs \
 
 external_build_options = \
 
@@ -39,6 +40,7 @@ examples/message-passing \
 library_names = \
 npos-kernel \
 npos-sys \
+npos-littlefs \
 
 # optimalization flags
 # export debug_optimalization := 
@@ -51,5 +53,6 @@ include $(make_dir)/Main.mk
 # 	E.g.: if libproject-a depends on libproject-b write the line above:
 #	libproject-a: libproject-b
 npos-sys: npos-kernel
+npos-littlefs: npos-kernel npos-sys
 
 # Custom targets

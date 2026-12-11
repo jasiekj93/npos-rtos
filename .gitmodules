@@ -7,3 +7,6 @@
 [submodule "external/etl"]
 	path = external/etl
 	url = https://github.com/ETLCPP/etl
+[submodule "external/littlefs"]
+	path = external/littlefs
+	url = https://github.com/jasiekj93/littlefs
