@@ -71,7 +71,7 @@ namespace npos::sys::fs
             return message.getStatus();
         }
 
-        Status read(File& file, etl::span<uint8_t> buffer, size_t maxLength)
+        Status read(File& file, etl::span<uint8_t> buffer, size_t maxLength, size_t& bytesRead)
         {
             auto* port = kernel::ipc::SystemBus::getCurrentPort();
 
@@ -81,6 +81,7 @@ namespace npos::sys::fs
             msg::file::Read message(file, buffer, maxLength);
             port->send(message, file.port);
 
+            bytesRead = message.getOutputLength();
             return message.getStatus();
         }
 

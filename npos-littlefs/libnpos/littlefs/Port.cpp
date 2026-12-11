@@ -14,8 +14,8 @@ namespace
         switch(result)
         {
             case LFS_ERR_OK: return SUCCESS;
-            case LFS_ERR_NOENT:
-            case LFS_ERR_NOTDIR: return NO_ENTRY;
+            case LFS_ERR_NOENT: return NO_ENTRY;
+            case LFS_ERR_NOTDIR: return NOT_A_DIRECTORY;
             case LFS_ERR_EXIST: return ENTRY_EXISTS;
             case LFS_ERR_ISDIR: return IS_A_DIRECTORY;
             case LFS_ERR_NOMEM:
@@ -59,12 +59,13 @@ namespace
 }
 
 Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& messageQueue, hal::Flash& flash,
-    hal::ICache* icache, etl::string_view mountPath, etl::span<File> files, Priority priority)
+    hal::ICache* icache, etl::string_view mountPath, etl::span<File> files, etl::span<Dir> dirs, Priority priority)
     : ipc::Port(name, stack, messageQueue, priority)
     , flash(flash)
     , icache(icache)
     , mountPath(mountPath)
     , files(files)
+    , dirs(dirs)
 {
     for(auto& file : this->files)
     {
@@ -72,13 +73,16 @@ Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& me
         file.config.buffer = file.buffer;
         file.owner = ipc::NULL_PORT;
     }
+
+    for(auto& dir : this->dirs)
+    {
+        dir.owner = ipc::NULL_PORT;
+    }
 }
 
 void Port::process()
 {
     mount();
-
-    // The filesystem works also when the registration fails: the clients that know the port can send to it.
     sys::lookup::api::registerPath(mountPath);
 
     for(;;)
@@ -135,15 +139,17 @@ bool Port::mount()
 
 void Port::handle(ipc::Message& message)
 {
+    if(not mounted)
+    {
+        message.output.status = sys::fs::IO_ERROR;
+        return;
+    }
+
     switch(message.type)
     {
         case sys::fs::msg::FILE_OPEN:
-            if(mounted)
-                onFileOpen(static_cast<sys::fs::msg::file::Open&>(message));
-            else
-                message.output.status = sys::fs::IO_ERROR;
-            break;
-
+            return onFileOpen(static_cast<sys::fs::msg::file::Open&>(message));
+        case
         default:
             message.output.status = ipc::Message::MESSAGE_NOT_SUPPORTED;
             break;
@@ -180,6 +186,203 @@ void Port::onFileOpen(sys::fs::msg::file::Open& request)
     }
 
     request.setStatus(sys::fs::NO_MEMORY);
+}
+
+void Port::onFileClose(sys::fs::msg::file::Close& request)
+{
+    auto oid = request.getFile();
+
+    if(not checkFileOid(oid))
+        return;
+
+    auto result = lfs_file_close(&filesystem, &files[oid.object].handle);
+    files[oid.object].owner = ipc::NULL_PORT;
+
+    return void(request.setStatus(fromLfs(result)));
+}
+
+void Port::onFileRead(sys::fs::msg::file::Read& request)
+{
+    auto oid = request.getFile();
+
+    if(not checkFileOid(oid))
+        return;
+
+    auto buffer = request.getBuffer();
+    auto result = lfs_file_read(&filesystem, &files[oid.object].handle, buffer.data(), request.getInputLength());
+
+    if(result >= 0)
+    {
+        request.setOutputLength(static_cast<size_t>(result));
+        request.setStatus(sys::fs::SUCCESS);
+    }
+    else
+    {
+        request.setOutputLength(0);
+        request.setStatus(fromLfs(result));
+    }
+}
+
+void Port::onFileWrite(sys::fs::msg::file::Write& request)
+{
+    auto oid = request.getFile();
+
+    if(not checkFileOid(oid))
+        return;
+
+    auto buffer = request.getBuffer();
+    auto result = lfs_file_write(&filesystem, &files[oid.object].handle, buffer.data(), buffer.size());
+
+    if(result >= 0)
+    {
+        request.setOutputLength(static_cast<size_t>(result));
+        request.setStatus(sys::fs::SUCCESS);
+    }
+    else
+    {
+        request.setOutputLength(0);
+        request.setStatus(fromLfs(result));
+    }
+}
+
+void Port::onFileRemove(sys::fs::msg::file::Remove& request)
+{
+    sys::Path path;
+    auto status = toLocalPath(request.getPath(), path);
+
+    if(status != sys::fs::SUCCESS)
+        return void(request.setStatus(status));
+
+    auto result = lfs_remove(&filesystem, path.c_str());
+    request.setStatus(fromLfs(result));
+}
+
+void Port::onDirOpen(sys::fs::msg::dir::Open& request)
+{
+    sys::Path path;
+    auto status = toLocalPath(request.getPath(), path);
+
+    if(status != sys::fs::SUCCESS)
+        return void(request.setStatus(status));
+
+    for(size_t i = 0; i < dirs.size(); ++i)
+    {
+        auto& dir = dirs[i];
+
+        if(dir.owner != ipc::NULL_PORT)
+            continue;
+
+        auto result = lfs_dir_open(&filesystem, &dir.handle, path.c_str());
+
+        if(result == LFS_ERR_OK)
+        {
+            dir.owner = request.sender;
+            request.setDir({getId(), static_cast<ipc::ObjectId>(i)});
+        }
+
+        return void(request.setStatus(fromLfs(result)));
+    }
+
+    request.setStatus(sys::fs::NO_MEMORY);
+}
+
+void Port::onDirClose(sys::fs::msg::dir::Close& request)
+{
+    auto oid = request.getDir();
+
+    if(not checkDirOid(oid))
+        return;
+
+    auto& dir = dirs[oid.object];
+    auto result = lfs_dir_close(&filesystem, &dir.handle);
+    if(result == LFS_ERR_OK)
+        dir.owner = ipc::NULL_PORT;
+
+    request.setStatus(fromLfs(result));
+}
+
+void Port::onDirRead(sys::fs::msg::dir::Read& request)
+{
+    auto oid = request.getDir();
+
+    if(not checkDirOid(oid))
+        return;
+
+    auto& dir = dirs[oid.object];
+    auto& entry = request.getEntry();
+    auto result = lfs_dir_read(&filesystem, &dir.handle, &entry);
+
+    request.setStatus(fromLfs(result));
+}
+
+void Port::onDirMake(sys::fs::msg::dir::Make& request)
+{
+    sys::Path path;
+    auto status = toLocalPath(request.getPath(), path);
+
+    if(status != sys::fs::SUCCESS)
+        return void(request.setStatus(status));
+
+    auto result = lfs_mkdir(&filesystem, path.c_str());
+    request.setStatus(fromLfs(result));
+}
+
+void Port::onDirRemove(sys::fs::msg::dir::Remove& request)
+{
+    sys::Path path;
+    auto status = toLocalPath(request.getPath(), path);
+
+    if(status != sys::fs::SUCCESS)
+        return void(request.setStatus(status));
+
+    auto result = lfs_remove(&filesystem, path.c_str());
+    request.setStatus(fromLfs(result));
+}
+
+bool Port::checkFileOid(sys::fs::File file)
+{
+    if(oid.port != getId())
+    {
+        request.setStatus(sys::fs::INVALID_PARAMETER);
+        return false;
+    }
+
+    if(oid.object >= files.size())
+    {
+        request.setStatus(sys::fs::INVALID_PARAMETER);
+        return false;
+    }
+
+    if(files[oid.object].owner != request.sender)
+    {
+        request.setStatus(sys::fs::LOCKED);
+        return false;
+    }
+
+    return true;
+}
+
+bool Port::checkDirOid(sys::fs::Dir dir)
+{
+    if(oid.port != getId())
+    {
+        request.setStatus(sys::fs::INVALID_PARAMETER);
+        return false;
+    }
+
+    if(oid.object >= dirs.size())
+    {
+        request.setStatus(sys::fs::INVALID_PARAMETER);
+        return false;
+    }
+
+    if(dirs[oid.object].owner != request.sender)
+    {
+        request.setStatus(sys::fs::LOCKED);
+        return false;
+    }
+
+    return true;
 }
 
 npos::sys::fs::Status Port::toLocalPath(etl::string_view path, sys::Path& local) const

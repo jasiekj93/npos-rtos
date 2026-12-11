@@ -18,19 +18,18 @@
 #include <libnpos/sys/Path.hpp>
 #include <libnpos/sys/fs/Status.hpp>
 #include <libnpos/sys/fs/msg/file/Open.hpp>
-#include <libnpos/littlefs/hal/Flash.hpp>
-#include <libnpos/littlefs/hal/ICache.hpp>
+#include <libnpos/sys/fs/msg/file/Close.hpp>
+#include <libnpos/sys/fs/msg/file/Read.hpp>
+#include <libnpos/sys/fs/msg/file/Write.hpp>
+#include <libnpos/sys/fs/msg/file/Remove.hpp>
+#include <libnpos/sys/fs/msg/dir/Open.hpp>
+#include <libnpos/sys/fs/msg/dir/Close.hpp>
+#include <libnpos/sys/fs/msg/dir/Read.hpp>
+#include <libnpos/sys/fs/msg/dir/Make.hpp>
+#include <libnpos/sys/fs/msg/dir/Remove.hpp>
 
 namespace npos::littlefs
 {
-    /**
-     * @brief Port of a littlefs filesystem on a flash device. It mounts (or formats) the flash, registers
-     * itself in the Lookup under the mount path and answers the filesystem requests. Give it a lower priority
-     * than the Lookup. All the memory is given by the constructor, nothing is allocated.
-     *
-     * Only the requests that have a message in npos-sys are handled (file open); the others are answered
-     * with MESSAGE_NOT_SUPPORTED.
-     */
     class Port : public kernel::ipc::Port
     {
     public:
@@ -46,26 +45,42 @@ namespace npos::littlefs
             kernel::ipc::PortId owner = kernel::ipc::NULL_PORT;
         };
 
+        struct Dir
+        {
+            lfs_dir_t handle;
+            kernel::ipc::PortId owner = kernel::ipc::NULL_PORT;
+        }
+
         /**
          * @param mountPath where the filesystem is visible ("/", "/ram"). Must outlive the port.
          * @param files slots of open files, their number is the limit of open files.
          * @param icache optional, disabled while the flash is programmed.
          */
         Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, hal::Flash&, hal::ICache* icache,
-            etl::string_view mountPath, etl::span<File> files, Priority priority = 0);
+            etl::string_view mountPath, etl::span<File> fileStoragStorage, etl::span<Dir> dirStorage, Priority priority = 0);
 
         void process() override;
 
-        // Mounts the flash, formats it when it holds no filesystem. process() does it first, it is public
-        // so the requests can be handled without a scheduler.
         bool mount();
         inline bool isMounted() const { return mounted; }
 
-        // Fills the output of one request. process() uses it.
         void handle(kernel::ipc::Message& message);
 
-    private:
+    protected:
         void onFileOpen(sys::fs::msg::file::Open&);
+        void onFileClose(sys::fs::msg::file::Close&);
+        void onFileRead(sys::fs::msg::file::Read&);
+        void onFileWrite(sys::fs::msg::file::Write&);
+        void onFileRemove(sys::fs::msg::file::Remove&);
+        
+        void onDirOpen(sys::fs::msg::dir::Open&);
+        void onDirClose(sys::fs::msg::dir::Close&);
+        void onDirRead(sys::fs::msg::dir::Read&);
+        void onDirMake(sys::fs::msg::dir::Make&);
+        void onDirRemove(sys::fs::msg::dir::Remove&);
+
+        bool checkFileOid(sys::fs::File);
+        bool checkDirOid(sys::fs::Dir);
 
         // Takes the mount path off the path, the rest is null terminated ("/ram/a.txt" -> "/a.txt").
         sys::fs::Status toLocalPath(etl::string_view path, sys::Path& local) const;
@@ -75,10 +90,12 @@ namespace npos::littlefs
         int eraseDisk(lfs_block_t block);
         int syncDisk();
 
+    private:
         hal::Flash& flash;
         hal::ICache* icache;
         etl::string_view mountPath;
         etl::span<File> files;
+        etl::span<Dir> dirs;
 
         lfs_t filesystem{};
         lfs_config config{};
@@ -88,27 +105,21 @@ namespace npos::littlefs
         bool mounted = false;
     };
 
-    namespace detail
-    {
-        // The storage is the first base of PortStatic, so it exists before the Port gets references to it.
-        template<size_t STACK, size_t MESSAGE_QUEUE, size_t FILES>
-        struct PortStorage
-        {
-            alignas(16) uint32_t stackStorage[STACK];
-            kernel::ipc::Port::MessageQueue<MESSAGE_QUEUE> queueStorage;
-            etl::array<Port::File, FILES> fileStorage;
-        };
-    }
-
-    template<size_t STACK, size_t MESSAGE_QUEUE, size_t FILES>
-    class PortStatic : private detail::PortStorage<STACK, MESSAGE_QUEUE, FILES>, public Port
+    template<size_t STACK, size_t MESSAGE_QUEUE, size_t FILES, size_t DIRS>
+    class PortStatic : public Port
     {
     public:
         PortStatic(etl::string_view name, hal::Flash& flash, hal::ICache* icache, etl::string_view mountPath,
             Priority priority = 0)
             : Port(name, etl::span<uint32_t>(this->stackStorage, STACK), this->queueStorage, flash, icache,
-                mountPath, etl::span<File>(this->fileStorage), priority)
+                mountPath, this->fileStorage, this->dirStorage, priority)
         {
         }
+
+    private:
+        alignas(16) uint32_t stackStorage[STACK];
+        kernel::ipc::Port::MessageQueue<MESSAGE_QUEUE> queueStorage;
+        etl::array<Port::File, FILES> fileStorage;
+        etl::array<Port::Dir, DIRS> dirStorage;
     };
 }

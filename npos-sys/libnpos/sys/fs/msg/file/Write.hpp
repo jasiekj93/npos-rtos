@@ -34,6 +34,17 @@ namespace npos::sys::fs::msg::file
             return etl::span<const uint8_t>{this->input.data, this->input.size};
         }
 
+        inline size_t getOutputLength() const
+        {
+            return this->output.readWrite.length;
+        }
+
+        inline Write& setOutputLength(size_t length)
+        {
+            this->output.readWrite.length = length;
+            return *this;
+        }
+
         inline fs::Status getStatus() const
         {
             return static_cast<fs::Status>(this->output.status);

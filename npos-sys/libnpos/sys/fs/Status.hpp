@@ -14,11 +14,13 @@ namespace npos::sys::fs
     {
         SUCCESS = 0,
         NO_ENTRY,               
+        NOT_A_DIRECTORY,
         ENTRY_EXISTS,          
         IS_A_DIRECTORY,
         NO_MEMORY,              
         IO_ERROR,
         INVALID_PARAMETER,
         SYSTEM_ERROR,
+        LOCKED,
     };
 }

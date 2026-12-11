@@ -30,7 +30,7 @@ namespace npos::sys::fs::msg::file
             return this->input.link.target;
         }
 
-        inline size_t getLength() const
+        inline size_t getInputLength() const
         {
             return this->input.readWrite.length;
         }
@@ -38,6 +38,17 @@ namespace npos::sys::fs::msg::file
         inline etl::span<uint8_t> getBuffer() const
         {
             return etl::span<uint8_t>{this->output.data, this->output.size};
+        }
+
+        inline size_t getOutputLength() const
+        {
+            return this->output.readWrite.length;
+        }
+
+        inline Read& setOutputLength(size_t length)
+        {
+            this->output.readWrite.length = length;
+            return *this;
         }
 
         inline fs::Status getStatus() const

@@ -26,7 +26,7 @@ namespace npos::sys::fs
         Status close(File&);
         Status remove(etl::string_view path);
 
-        Status read(File&, etl::span<uint8_t> buffer, size_t maxLength);
+        Status read(File&, etl::span<uint8_t> buffer, size_t maxLength, size_t& bytesRead);
         Status write(File&, etl::span<const uint8_t> buffer);
     }
 

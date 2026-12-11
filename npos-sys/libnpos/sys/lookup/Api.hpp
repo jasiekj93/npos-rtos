@@ -17,10 +17,6 @@ namespace npos::sys::lookup::api
     // return LOOKUP_UNAVAILABLE. So the Lookup needs the highest priority: it has to run before the ports that register.
     extern kernel::ipc::PortId lookupPort;
 
-    // The functions send a message to the Lookup and wait for the response, so they can be called only from
-    // process() of a port (or the functions called from it), otherwise they return CALLER_NOT_A_PORT.
-
-    // Registers the calling port under a device name. The object tells apart the devices of one port.
     msg::Status registerDevice(etl::string_view name, kernel::ipc::ObjectId object = kernel::ipc::NULL_OBJECT);
 
     // Registers the calling port as the filesystem mounted under the path ("/", "/ram").
