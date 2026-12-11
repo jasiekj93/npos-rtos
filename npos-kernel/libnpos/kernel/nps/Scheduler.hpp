@@ -47,6 +47,8 @@ namespace npos::kernel::nps
 
         static void sleep(Tick ticks);
 
+        static void waitForEvent(volatile bool& eventFlag);
+
     protected:
         /**
          * @brief Trampoline function for fibers. This is the first function executed by each fiber.

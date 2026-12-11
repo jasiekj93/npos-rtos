@@ -6,11 +6,11 @@
 
 #include "Api.hpp"
 
-namespace npos::sys::log::api
+namespace npos::sys::log
 {
     kernel::ipc::PortId recipient = kernel::ipc::NULL_PORT;
 
-    LogStream syslog(Level level)
+    LogStream write(Level level)
     {
         return LogStream(level);
     }

@@ -41,6 +41,7 @@ library_names = \
 npos-kernel \
 npos-sys \
 npos-littlefs \
+npos-driver \
 
 # optimalization flags
 # export debug_optimalization := 

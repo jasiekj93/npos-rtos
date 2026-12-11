@@ -129,7 +129,7 @@ LogStream& LogStream::operator<<(const etl::format_spec& format)
 
 LogStream& LogStream::operator<<(const Endl&)
 {
-    if(api::recipient == kernel::ipc::NULL_PORT)
+    if(recipient == kernel::ipc::NULL_PORT)
         return *this;
 
     auto* port = kernel::ipc::SystemBus::getCurrentPort();
@@ -138,7 +138,7 @@ LogStream& LogStream::operator<<(const Endl&)
         return *this;
 
     msg::Syslog request(level, buffer, overflowFlag);
-    port->send(request, api::recipient);
+    port->send(request, recipient);
 
     buffer.clear();
     overflowFlag = false;

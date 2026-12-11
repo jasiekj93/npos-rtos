@@ -8,10 +8,10 @@
 
 #include <libnpos/sys/log/LogStream.hpp>
 
-namespace npos::sys::log::api
+namespace npos::sys::log
 {
     // Address of the service that collects the logs (e.g. a terminal), it sets the address when it is initialized.
     extern kernel::ipc::PortId recipient;
 
-    LogStream syslog(Level level);
+    LogStream write(Level level);
 }

@@ -23,6 +23,7 @@ $(wildcard libnpos/sys/*.cpp) \
 $(wildcard libnpos/sys/lookup/*.cpp) \
 $(wildcard libnpos/sys/fs/*.cpp) \
 $(wildcard libnpos/sys/log/*.cpp) \
+$(wildcard libnpos/sys/dev/*.cpp) \
 
 # c_sources := \
 

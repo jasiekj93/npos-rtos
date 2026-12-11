@@ -41,7 +41,8 @@ namespace npos::kernel::nps
         {
             READY,
             SLEEPING,
-            BLOCKED
+            BLOCKED,
+            WAITING_FOR_EVENT
         };
 
         State state = State::READY;
@@ -54,6 +55,7 @@ namespace npos::kernel::nps
         void* stackPointer = nullptr;        // zapisany sp, gdy fiber nie działa (tu leży jego "zakładka")
         bool finished = false;
         Tick wakeupTime = 0;
+        volatile bool* eventFlag = nullptr;
     };
 
     template <size_t SIZE>

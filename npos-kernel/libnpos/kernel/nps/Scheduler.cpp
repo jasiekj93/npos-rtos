@@ -68,6 +68,14 @@ Fiber* Scheduler::pickReadyFiber()
         if(fiber->state == Fiber::State::SLEEPING and isWakeupFiberReached(*fiber))
             fiber->state = Fiber::State::READY;
 
+        if(fiber->state == Fiber::State::WAITING_FOR_EVENT 
+            and fiber->eventFlag != nullptr 
+            and *fiber->eventFlag == true)
+        {
+            fiber->state = Fiber::State::READY;
+            fiber->eventFlag = nullptr;
+        }
+
         if(fiber->state == Fiber::State::READY)
             return fiber;
     }
@@ -116,5 +124,13 @@ void Scheduler::sleep(Tick ticks)
     Fiber* self = active->current;
     self->wakeupTime = active->tickSource.getTick() + ticks;
     self->state = Fiber::State::SLEEPING;
+    yield();
+}
+
+void Scheduler::waitForEvent(volatile bool& eventFlag) 
+{
+    Fiber* self = active->current;
+    self->state = Fiber::State::WAITING_FOR_EVENT;
+    self->eventFlag = &eventFlag;
     yield();
 }
