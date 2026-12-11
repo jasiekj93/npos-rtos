@@ -60,10 +60,11 @@ namespace npos::sys::lookup
 
         inline size_t size() const { return entries.size(); }
 
-    private:
+    protected:
         static bool isValid(msg::Kind kind, etl::string_view name);
         static bool covers(etl::string_view mountPath, etl::string_view path);
 
+    private:
         EntryStorageInt& entries;
     };
 }

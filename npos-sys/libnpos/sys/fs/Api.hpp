@@ -22,13 +22,6 @@ namespace npos::sys::fs
 
     namespace file
     {
-        /**
-         * @brief Opens a file: asks the Lookup which filesystem is mounted under the path, then sends the open
-         * request to it (two messages). Call it from process() of a port.
-         *
-         * @return Oid of the open file, or nothing when the caller is not a port, the Lookup does not run,
-         * no filesystem covers the path or the filesystem refused. The reason is not reported yet.
-         */
         Status open(File&, etl::string_view path, Flags);
         Status close(File&);
         Status remove(etl::string_view path);

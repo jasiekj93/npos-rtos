@@ -40,7 +40,7 @@ examples/message-passing \
 library_names = \
 npos-kernel \
 npos-sys \
-npos-littlefs \
+# npos-littlefs \
 
 # optimalization flags
 # export debug_optimalization := 

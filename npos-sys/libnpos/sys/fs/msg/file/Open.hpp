@@ -11,21 +11,13 @@
 #include <libnpos/kernel/ipc/Message.hpp>
 #include <libnpos/sys/fs/Flags.hpp>
 #include <libnpos/sys/fs/msg/Type.hpp>
-#include <libnpos/sys/fs/Status.hpp>
+#include <libnpos/sys/fs/Api.hpp>
 
 namespace npos::sys::fs::msg::file
 {
-    /**
-     * @brief Request to the filesystem to open a file. It is sent straight to the port of the filesystem found
-     * by the Lookup, with the whole path ("/ram/a.txt"): the filesystem knows its mount path and takes it off.
-     * The path has to stay valid until the response, and it is not copied, so it is null terminated only when
-     * the caller's string is.
-     * The response has the Oid of the open file, which is used in the next requests.
-     */
     struct Open : kernel::ipc::Message
     {
         Open(etl::string_view path, Flags flags)
-            : kernel::ipc::Message{}
         {
             this->type = msg::Type::FILE_OPEN;
             this->input.data = reinterpret_cast<const uint8_t*>(path.data());
@@ -43,12 +35,12 @@ namespace npos::sys::fs::msg::file
             return static_cast<Flags>(this->input.open.flags);
         }
 
-        inline kernel::ipc::Oid getFile() const
+        inline File getFile() const
         {
             return this->output.open.opened;
         }
 
-        inline Open& setFile(kernel::ipc::Oid file)
+        inline Open& setFile(File file)
         {
             this->output.open.opened = file;
             return *this;

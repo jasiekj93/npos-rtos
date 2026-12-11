@@ -14,5 +14,14 @@ namespace npos::sys::fs::msg
     enum Type : kernel::ipc::Message::Type
     {
         FILE_OPEN = 0x0300,
+        FILE_CLOSE,
+        FILE_READ,
+        FILE_WRITE,
+        FILE_REMOVE,
+        DIR_OPEN,
+        DIR_CLOSE,
+        DIR_READ,
+        DIR_REMOVE,
+        DIR_MAKE,
     };
 }

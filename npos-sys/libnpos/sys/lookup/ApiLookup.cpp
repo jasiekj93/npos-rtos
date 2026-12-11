@@ -55,10 +55,7 @@ namespace npos::sys::lookup::api
         auto status = call(message);
 
         if(status == msg::SUCCESS)
-        {
             oid = message.getFound();
-            // consumed = message.getConsumedLength();
-        }
 
         return status;
     }

@@ -19,5 +19,6 @@ namespace npos::sys::fs
         NO_MEMORY,              
         IO_ERROR,
         INVALID_PARAMETER,
+        SYSTEM_ERROR,
     };
 }

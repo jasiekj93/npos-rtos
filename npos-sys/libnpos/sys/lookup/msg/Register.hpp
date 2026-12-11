@@ -55,4 +55,6 @@ namespace npos::sys::lookup::msg
             return *this;
         }
     };
+
+    static_assert(sizeof(Register) == sizeof(kernel::ipc::Message));
 }
