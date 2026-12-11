@@ -8,17 +8,16 @@
 
 #include <cstdint>
 
-#include <libnpos/kernel/ipc/Message.hpp>
+#include <libnpos/sys/MessageTypes.hpp>
 
 namespace npos::sys::lookup::msg
 {
-    // Types of the messages understood by the Lookup port. They must not repeat the types of other messages.
     enum Type : kernel::ipc::Message::Type
     {
-        REGISTER_DEVICE = 0x0100,   // a port gives a device name to itself
-        REGISTER_PATH,              // a port (filesystem) mounts itself under a path, e.g. "/" or "/ram"
-        FIND_DEVICE,                // finds the port of a device by the exact name
-        FIND_PATH,                  // finds the filesystem with the longest mount path of the given path
+        REGISTER_DEVICE = sys::msg::type::LOOKUP,
+        REGISTER_PATH,              
+        FIND_DEVICE,                
+        FIND_PATH,                 
     };
 
     enum class Kind : uint8_t
