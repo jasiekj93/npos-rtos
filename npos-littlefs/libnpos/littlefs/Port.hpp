@@ -27,6 +27,8 @@
 #include <libnpos/sys/fs/msg/dir/Read.hpp>
 #include <libnpos/sys/fs/msg/dir/Make.hpp>
 #include <libnpos/sys/fs/msg/dir/Remove.hpp>
+#include <libnpos/littlefs/hal/Flash.hpp>
+#include <libnpos/littlefs/hal/ICache.hpp>
 
 namespace npos::littlefs
 {
@@ -43,13 +45,16 @@ namespace npos::littlefs
             lfs_file_config config;
             alignas(4) uint8_t buffer[CACHE_SIZE];
             kernel::ipc::PortId owner = kernel::ipc::NULL_PORT;
+            // Access the file was opened with (LFS_O_RDONLY, LFS_O_WRONLY or both), littlefs asserts on the rest.
+            int access = 0;
         };
 
+        // An open directory. It is free when the owner is NULL_PORT.
         struct Dir
         {
             lfs_dir_t handle;
             kernel::ipc::PortId owner = kernel::ipc::NULL_PORT;
-        }
+        };
 
         /**
          * @param mountPath where the filesystem is visible ("/", "/ram"). Must outlive the port.
@@ -57,7 +62,7 @@ namespace npos::littlefs
          * @param icache optional, disabled while the flash is programmed.
          */
         Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, hal::Flash&, hal::ICache* icache,
-            etl::string_view mountPath, etl::span<File> fileStoragStorage, etl::span<Dir> dirStorage, Priority priority = 0);
+            etl::string_view mountPath, etl::span<File> fileStorage, etl::span<Dir> dirStorage, Priority priority = 0);
 
         void process() override;
 
@@ -79,11 +84,14 @@ namespace npos::littlefs
         void onDirMake(sys::fs::msg::dir::Make&);
         void onDirRemove(sys::fs::msg::dir::Remove&);
 
-        bool checkFileOid(sys::fs::File);
-        bool checkDirOid(sys::fs::Dir);
+        bool checkFileOid(sys::fs::File, kernel::ipc::Message&);
+        bool checkDirOid(sys::fs::Dir, kernel::ipc::Message&);
 
         // Takes the mount path off the path, the rest is null terminated ("/ram/a.txt" -> "/a.txt").
         sys::fs::Status toLocalPath(etl::string_view path, sys::Path& local) const;
+
+        // lfs_remove removes both files and directories, so the type is checked first.
+        sys::fs::Status remove(etl::string_view path, uint8_t expectedType);
 
         int readDisk(lfs_block_t block, lfs_off_t offset, void* buffer, lfs_size_t size);
         int programDisk(lfs_block_t block, lfs_off_t offset, const void* buffer, lfs_size_t size);
@@ -111,8 +119,8 @@ namespace npos::littlefs
     public:
         PortStatic(etl::string_view name, hal::Flash& flash, hal::ICache* icache, etl::string_view mountPath,
             Priority priority = 0)
-            : Port(name, etl::span<uint32_t>(this->stackStorage, STACK), this->queueStorage, flash, icache,
-                mountPath, this->fileStorage, this->dirStorage, priority)
+            : Port(name, etl::span<uint32_t>(stackStorage, STACK), queueStorage, flash, icache,
+                mountPath, etl::span<File>(fileStorage), etl::span<Dir>(dirStorage), priority)
         {
         }
 

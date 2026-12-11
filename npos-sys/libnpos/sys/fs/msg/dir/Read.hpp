@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::dir
     struct Read : kernel::ipc::Message
     {
         Read(Dir& dir, Info& entry)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::DIR_READ;
             this->input.link.target = dir;

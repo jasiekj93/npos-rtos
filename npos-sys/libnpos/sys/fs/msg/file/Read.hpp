@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::file
     struct Read : kernel::ipc::Message
     {
         Read(File& file, etl::span<uint8_t> buffer, size_t maxLength)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::FILE_READ;
             this->input.link.target = file;

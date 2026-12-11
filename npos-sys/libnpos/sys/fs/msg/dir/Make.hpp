@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::dir
     struct Make : kernel::ipc::Message
     {
         Make(etl::string_view path)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::DIR_MAKE;
             this->input.data = reinterpret_cast<const uint8_t*>(path.data());

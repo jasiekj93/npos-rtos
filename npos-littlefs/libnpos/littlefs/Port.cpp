@@ -1,5 +1,9 @@
 #include "Port.hpp"
 
+#include <cstring>
+
+#include <etl/algorithm.h>
+
 #include <libnpos/sys/lookup/Api.hpp>
 
 using namespace npos::kernel;
@@ -18,6 +22,7 @@ namespace
             case LFS_ERR_NOTDIR: return NOT_A_DIRECTORY;
             case LFS_ERR_EXIST: return ENTRY_EXISTS;
             case LFS_ERR_ISDIR: return IS_A_DIRECTORY;
+            case LFS_ERR_NOTEMPTY: return NOT_EMPTY;
             case LFS_ERR_NOMEM:
             case LFS_ERR_NOSPC: return NO_MEMORY;
             case LFS_ERR_INVAL:
@@ -67,17 +72,6 @@ Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& me
     , files(files)
     , dirs(dirs)
 {
-    for(auto& file : this->files)
-    {
-        file.config = lfs_file_config{};
-        file.config.buffer = file.buffer;
-        file.owner = ipc::NULL_PORT;
-    }
-
-    for(auto& dir : this->dirs)
-    {
-        dir.owner = ipc::NULL_PORT;
-    }
 }
 
 void Port::process()
@@ -96,6 +90,17 @@ void Port::process()
 
 bool Port::mount()
 {
+    // The storage of the slots may be built after this object (PortStatic), so it is touched here, not in the constructor.
+    for(auto& file : files)
+    {
+        file.config = lfs_file_config{};
+        file.config.buffer = file.buffer;
+        file.owner = ipc::NULL_PORT;
+    }
+
+    for(auto& dir : dirs)
+        dir.owner = ipc::NULL_PORT;
+
     // The disk operations are called by littlefs with this pointer.
     config.context = this;
     config.read = [](const lfs_config* c, lfs_block_t block, lfs_off_t offset, void* buffer, lfs_size_t size)
@@ -149,7 +154,24 @@ void Port::handle(ipc::Message& message)
     {
         case sys::fs::msg::FILE_OPEN:
             return onFileOpen(static_cast<sys::fs::msg::file::Open&>(message));
-        case
+        case sys::fs::msg::FILE_CLOSE:
+            return onFileClose(static_cast<sys::fs::msg::file::Close&>(message));
+        case sys::fs::msg::FILE_READ:
+            return onFileRead(static_cast<sys::fs::msg::file::Read&>(message));
+        case sys::fs::msg::FILE_WRITE:
+            return onFileWrite(static_cast<sys::fs::msg::file::Write&>(message));
+        case sys::fs::msg::FILE_REMOVE:
+            return onFileRemove(static_cast<sys::fs::msg::file::Remove&>(message));
+        case sys::fs::msg::DIR_OPEN:
+            return onDirOpen(static_cast<sys::fs::msg::dir::Open&>(message));
+        case sys::fs::msg::DIR_CLOSE:
+            return onDirClose(static_cast<sys::fs::msg::dir::Close&>(message));
+        case sys::fs::msg::DIR_READ:
+            return onDirRead(static_cast<sys::fs::msg::dir::Read&>(message));
+        case sys::fs::msg::DIR_MAKE:
+            return onDirMake(static_cast<sys::fs::msg::dir::Make&>(message));
+        case sys::fs::msg::DIR_REMOVE:
+            return onDirRemove(static_cast<sys::fs::msg::dir::Remove&>(message));
         default:
             message.output.status = ipc::Message::MESSAGE_NOT_SUPPORTED;
             break;
@@ -171,11 +193,13 @@ void Port::onFileOpen(sys::fs::msg::file::Open& request)
         if(file.owner != ipc::NULL_PORT)
             continue;
 
-        auto result = lfs_file_opencfg(&filesystem, &file.handle, path.c_str(), toLfs(request.getFlags()), &file.config);
+        auto flags = toLfs(request.getFlags());
+        auto result = lfs_file_opencfg(&filesystem, &file.handle, path.c_str(), flags, &file.config);
 
         if(result == LFS_ERR_OK)
         {
             file.owner = request.sender;
+            file.access = flags & LFS_O_RDWR;
             request.setFile({getId(), static_cast<ipc::ObjectId>(i)});
 
             auto size = lfs_file_size(&filesystem, &file.handle);
@@ -192,7 +216,7 @@ void Port::onFileClose(sys::fs::msg::file::Close& request)
 {
     auto oid = request.getFile();
 
-    if(not checkFileOid(oid))
+    if(not checkFileOid(oid, request))
         return;
 
     auto result = lfs_file_close(&filesystem, &files[oid.object].handle);
@@ -205,11 +229,19 @@ void Port::onFileRead(sys::fs::msg::file::Read& request)
 {
     auto oid = request.getFile();
 
-    if(not checkFileOid(oid))
+    if(not checkFileOid(oid, request))
         return;
 
+    if((files[oid.object].access & LFS_O_RDONLY) == 0)
+    {
+        request.setOutputLength(0);
+        return void(request.setStatus(sys::fs::INVALID_PARAMETER));
+    }
+
     auto buffer = request.getBuffer();
-    auto result = lfs_file_read(&filesystem, &files[oid.object].handle, buffer.data(), request.getInputLength());
+    // The buffer is the limit, whatever length the caller asked for.
+    auto length = etl::min(request.getInputLength(), buffer.size());
+    auto result = lfs_file_read(&filesystem, &files[oid.object].handle, buffer.data(), length);
 
     if(result >= 0)
     {
@@ -227,8 +259,14 @@ void Port::onFileWrite(sys::fs::msg::file::Write& request)
 {
     auto oid = request.getFile();
 
-    if(not checkFileOid(oid))
+    if(not checkFileOid(oid, request))
         return;
+
+    if((files[oid.object].access & LFS_O_WRONLY) == 0)
+    {
+        request.setOutputLength(0);
+        return void(request.setStatus(sys::fs::INVALID_PARAMETER));
+    }
 
     auto buffer = request.getBuffer();
     auto result = lfs_file_write(&filesystem, &files[oid.object].handle, buffer.data(), buffer.size());
@@ -247,14 +285,7 @@ void Port::onFileWrite(sys::fs::msg::file::Write& request)
 
 void Port::onFileRemove(sys::fs::msg::file::Remove& request)
 {
-    sys::Path path;
-    auto status = toLocalPath(request.getPath(), path);
-
-    if(status != sys::fs::SUCCESS)
-        return void(request.setStatus(status));
-
-    auto result = lfs_remove(&filesystem, path.c_str());
-    request.setStatus(fromLfs(result));
+    request.setStatus(remove(request.getPath(), LFS_TYPE_REG));
 }
 
 void Port::onDirOpen(sys::fs::msg::dir::Open& request)
@@ -290,13 +321,14 @@ void Port::onDirClose(sys::fs::msg::dir::Close& request)
 {
     auto oid = request.getDir();
 
-    if(not checkDirOid(oid))
+    if(not checkDirOid(oid, request))
         return;
 
     auto& dir = dirs[oid.object];
     auto result = lfs_dir_close(&filesystem, &dir.handle);
-    if(result == LFS_ERR_OK)
-        dir.owner = ipc::NULL_PORT;
+
+    // littlefs forgets the directory even when closing fails, so the slot is free anyway.
+    dir.owner = ipc::NULL_PORT;
 
     request.setStatus(fromLfs(result));
 }
@@ -305,14 +337,33 @@ void Port::onDirRead(sys::fs::msg::dir::Read& request)
 {
     auto oid = request.getDir();
 
-    if(not checkDirOid(oid))
+    if(not checkDirOid(oid, request))
         return;
 
     auto& dir = dirs[oid.object];
-    auto& entry = request.getEntry();
-    auto result = lfs_dir_read(&filesystem, &dir.handle, &entry);
+    lfs_info entry;
+    int result;
 
-    request.setStatus(fromLfs(result));
+    // "." and ".." are not reported.
+    do
+    {
+        result = lfs_dir_read(&filesystem, &dir.handle, &entry);
+    }
+    while(result > 0 and (std::strcmp(entry.name, ".") == 0 or std::strcmp(entry.name, "..") == 0));
+
+    if(result < 0)
+        return void(request.setStatus(fromLfs(result)));
+
+    // 0 means there are no more entries.
+    if(result == 0)
+        return void(request.setStatus(sys::fs::END_OF_DIRECTORY));
+
+    auto& info = request.getEntry();
+    info.path.assign(entry.name);
+    info.size = entry.size;
+    info.type = (entry.type == LFS_TYPE_DIR ? sys::fs::Info::Type::DIRECTORY : sys::fs::Info::Type::FILE);
+
+    request.setStatus(sys::fs::SUCCESS);
 }
 
 void Port::onDirMake(sys::fs::msg::dir::Make& request)
@@ -329,60 +380,87 @@ void Port::onDirMake(sys::fs::msg::dir::Make& request)
 
 void Port::onDirRemove(sys::fs::msg::dir::Remove& request)
 {
-    sys::Path path;
-    auto status = toLocalPath(request.getPath(), path);
-
-    if(status != sys::fs::SUCCESS)
-        return void(request.setStatus(status));
-
-    auto result = lfs_remove(&filesystem, path.c_str());
-    request.setStatus(fromLfs(result));
+    request.setStatus(remove(request.getPath(), LFS_TYPE_DIR));
 }
 
-bool Port::checkFileOid(sys::fs::File file)
+bool Port::checkFileOid(sys::fs::File oid, kernel::ipc::Message& request)
 {
     if(oid.port != getId())
     {
-        request.setStatus(sys::fs::INVALID_PARAMETER);
+        request.output.status = sys::fs::INVALID_PARAMETER;
         return false;
     }
 
     if(oid.object >= files.size())
     {
-        request.setStatus(sys::fs::INVALID_PARAMETER);
+        request.output.status = sys::fs::INVALID_PARAMETER;
+        return false;
+    }
+
+    if(files[oid.object].owner == ipc::NULL_PORT)
+    {
+        request.output.status = sys::fs::INVALID_PARAMETER;
         return false;
     }
 
     if(files[oid.object].owner != request.sender)
     {
-        request.setStatus(sys::fs::LOCKED);
+        request.output.status = sys::fs::LOCKED;
         return false;
     }
 
     return true;
 }
 
-bool Port::checkDirOid(sys::fs::Dir dir)
+bool Port::checkDirOid(sys::fs::Dir oid, kernel::ipc::Message& request)
 {
     if(oid.port != getId())
     {
-        request.setStatus(sys::fs::INVALID_PARAMETER);
+        request.output.status = sys::fs::INVALID_PARAMETER;
         return false;
     }
 
     if(oid.object >= dirs.size())
     {
-        request.setStatus(sys::fs::INVALID_PARAMETER);
+        request.output.status = sys::fs::INVALID_PARAMETER;
+        return false;
+    }
+
+    if(dirs[oid.object].owner == ipc::NULL_PORT)
+    {
+        request.output.status = sys::fs::INVALID_PARAMETER;
         return false;
     }
 
     if(dirs[oid.object].owner != request.sender)
     {
-        request.setStatus(sys::fs::LOCKED);
+        request.output.status = sys::fs::LOCKED;
         return false;
     }
 
     return true;
+}
+
+npos::sys::fs::Status Port::remove(etl::string_view path, uint8_t expectedType)
+{
+    sys::Path local;
+    auto status = toLocalPath(path, local);
+
+    if(status != sys::fs::SUCCESS)
+        return status;
+
+    lfs_info info;
+    auto result = lfs_stat(&filesystem, local.c_str(), &info);
+
+    if(result == LFS_ERR_OK)
+    {
+        if(info.type != expectedType)
+            return expectedType == LFS_TYPE_DIR ? sys::fs::NOT_A_DIRECTORY : sys::fs::IS_A_DIRECTORY;
+
+        result = lfs_remove(&filesystem, local.c_str());
+    }
+
+    return fromLfs(result);
 }
 
 npos::sys::fs::Status Port::toLocalPath(etl::string_view path, sys::Path& local) const

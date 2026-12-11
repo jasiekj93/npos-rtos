@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::dir
     struct Close : kernel::ipc::Message
     {
         Close(Dir& dir)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::DIR_CLOSE;
             this->input.link.target = dir;

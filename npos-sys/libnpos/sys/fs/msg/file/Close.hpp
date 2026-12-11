@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::file
     struct Close : kernel::ipc::Message
     {
         Close(File& file)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::FILE_CLOSE;
             this->input.link.target = file;

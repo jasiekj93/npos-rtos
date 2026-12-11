@@ -18,6 +18,7 @@ namespace npos::sys::fs::msg::file
     struct Open : kernel::ipc::Message
     {
         Open(etl::string_view path, Flags flags)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::FILE_OPEN;
             this->input.data = reinterpret_cast<const uint8_t*>(path.data());

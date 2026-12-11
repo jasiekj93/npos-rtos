@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::file
     struct Write : kernel::ipc::Message
     {
         Write(File& file, etl::span<const uint8_t> buffer)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::FILE_WRITE;
             this->input.link.target = file;

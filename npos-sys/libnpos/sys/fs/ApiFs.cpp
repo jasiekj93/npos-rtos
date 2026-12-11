@@ -50,7 +50,12 @@ namespace npos::sys::fs
             msg::file::Close message(file);
             port->send(message, file.port);
 
-            return message.getStatus();
+            auto status = message.getStatus();
+
+            if(status == Status::SUCCESS)
+                file = kernel::ipc::NULL_OID;
+
+            return status;
         }
 
         Status remove(etl::string_view path)
@@ -133,7 +138,12 @@ namespace npos::sys::fs
             msg::dir::Close message(dir);
             port->send(message, dir.port);
 
-            return message.getStatus();
+            auto status = message.getStatus();
+
+            if(status == Status::SUCCESS)
+                dir = kernel::ipc::NULL_OID;
+
+            return status;
         }
 
         Status read(Dir& dir, Info& info)

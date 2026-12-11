@@ -17,6 +17,7 @@ namespace npos::sys::fs::msg::dir
     struct Open : kernel::ipc::Message
     {
         Open(etl::string_view path)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::DIR_OPEN;
             this->input.data = reinterpret_cast<const uint8_t*>(path.data());

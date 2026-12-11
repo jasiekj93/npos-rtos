@@ -22,5 +22,11 @@ namespace npos::sys::fs
         INVALID_PARAMETER,
         SYSTEM_ERROR,
         LOCKED,
+        END_OF_DIRECTORY,
+        NOT_EMPTY,
+
+        // Set by the kernel, not by a filesystem: the port to send to does not exist, or does not know the request.
+        MESSAGE_NOT_SUPPORTED = kernel::ipc::Message::MESSAGE_NOT_SUPPORTED,
+        RECIPIENT_NOT_FOUND = kernel::ipc::Message::RECIPIENT_NOT_FOUND,
     };
 }
