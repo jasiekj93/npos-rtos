@@ -48,7 +48,7 @@ namespace npos::sys::dev
 
     namespace transciever
     {
-        Status read(Device&, size_t maxLength, etl::span<uint8_t> output);
+        Status read(Device&, size_t maxLength, etl::span<uint8_t> output, size_t& bytesRead);
         Status write(Device&, etl::span<const uint8_t> input);
     }
 }

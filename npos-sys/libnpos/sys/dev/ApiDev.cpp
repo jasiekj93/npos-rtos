@@ -202,7 +202,7 @@ namespace npos::sys::dev
 
     namespace transciever
     {
-        Status read(Device& dev, size_t maxLength, etl::span<uint8_t> output)
+        Status read(Device& dev, size_t maxLength, etl::span<uint8_t> output, size_t& bytesRead)
         {
             auto* port = kernel::ipc::SystemBus::getCurrentPort();
 
@@ -212,6 +212,7 @@ namespace npos::sys::dev
             msg::Transciever message(dev, msg::Transciever::Operation::READ, maxLength, output);
             port->send(message, dev.port);
 
+            bytesRead = message.getOutputLength();
             return message.getStatus();
         }
 

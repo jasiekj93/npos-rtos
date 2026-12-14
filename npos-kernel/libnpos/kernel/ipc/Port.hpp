@@ -32,7 +32,7 @@ namespace npos::kernel::ipc
         void send(Message& message, PortId recipient);
         void receive(Message** message);
         void respond(Message* message);
-        
+
     private:
         friend class SystemBus;
 
