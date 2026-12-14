@@ -19,7 +19,7 @@ public:
     void process() override
     {
         std::printf("User: creating new directory: hello\r\n");
-        auto result = npos::sys::fs::dir::make("hello");
+        auto result = npos::sys::fs::dir::make("/hello");
 
         if(result != npos::sys::fs::Status::SUCCESS)
         {
@@ -29,7 +29,7 @@ public:
 
         std::printf("User: opening file: hello/world.txt for writing\r\n");
         npos::sys::fs::File file;
-        result = npos::sys::fs::file::open(file, "hello/world.txt", 
+        result = npos::sys::fs::file::open(file, "/hello/world.txt", 
             npos::sys::fs::Flag::CREATE | npos::sys::fs::Flag::WRITE_ONLY);
 
         if(result != npos::sys::fs::Status::SUCCESS)
@@ -59,7 +59,7 @@ public:
         }
 
         std::printf("User: opening file: hello/world.txt for reading\r\n");
-        result = npos::sys::fs::file::open(file, "hello/world.txt", npos::sys::fs::Flag::READ_ONLY);
+        result = npos::sys::fs::file::open(file, "/hello/world.txt", npos::sys::fs::Flag::READ_ONLY);
 
         if(result != npos::sys::fs::Status::SUCCESS)
         {

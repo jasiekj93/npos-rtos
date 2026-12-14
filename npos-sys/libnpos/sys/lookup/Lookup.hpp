@@ -21,7 +21,7 @@ namespace npos::sys::lookup
     class Lookup : public kernel::ipc::Port
     {
     public:
-        Lookup(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, Registry&, Priority priority = 0);
+        Lookup(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, Registry&, Priority priority = 100);
 
         void process() override;
         void handle(kernel::ipc::Message& message);
@@ -38,7 +38,7 @@ namespace npos::sys::lookup
     class LookupStatic : public Lookup
     {
     public:
-        explicit LookupStatic(Priority priority = 0)
+        explicit LookupStatic(Priority priority = 100)
             : Lookup("lookup", etl::span<uint32_t>(this->stackStorage, STACK), this->queueStorage,
                 this->registryStorage, priority)
         {

@@ -57,5 +57,7 @@ include $(make_dir)/Main.mk
 #	libproject-a: libproject-b
 npos-sys: npos-kernel
 npos-littlefs: npos-kernel npos-sys
+npos-driver: npos-kernel npos-sys
+npos-driver-emulator: npos-kernel npos-sys npos-driver
 
 # Custom targets

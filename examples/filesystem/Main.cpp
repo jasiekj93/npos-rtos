@@ -9,6 +9,8 @@
 #include <libnpos/kernel/nps/Scheduler.hpp>
 #include <libnpos/kernel/ipc/SystemBus.hpp>
 
+#include <libnpos/sys/lookup/Lookup.hpp>
+
 #include <libnpos/littlefs/Port.hpp>
 
 #include <libnpos/driver/emulator/ICache.hpp>
@@ -33,12 +35,15 @@ int main()
     npos::driver::emulator::Flash flash;
     npos::driver::emulator::ICache cache;
 
-    npos::kernel::nps::SchedulerStatic<2> scheduler(fakeTickSource);
-    npos::kernel::ipc::SystemBusStatic<2> systemBus;
+    npos::kernel::nps::SchedulerStatic<3> scheduler(fakeTickSource);
+    npos::kernel::ipc::SystemBusStatic<3> systemBus;
 
-    npos::littlefs::PortStatic<1024, 10, 10, 10> filesystem("fs", flash, &cache, "/", 10);
+    npos::sys::lookup::LookupStatic<1024, 10, 10> lookup;
+    npos::littlefs::PortStatic<1024, 10, 10, 10> filesystem("fs", flash, &cache, "/", 5);
     UserApplication client;
 
+    scheduler.add(lookup);
+    systemBus.add(lookup);
     scheduler.add(filesystem);
     systemBus.add(filesystem);
 
