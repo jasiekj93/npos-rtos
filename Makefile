@@ -37,6 +37,7 @@ examples/sleep \
 examples/message-passing \
 examples/filesystem \
 examples/blinking-led \
+examples/compute-hash \
 
 # Project libraries
 library_names = \

@@ -11,6 +11,7 @@
 
 #include <libnpos/sys/dev/Status.hpp>
 #include <libnpos/sys/dev/Timestamp.hpp>
+#include <libnpos/sys/dev/Sha.hpp>
 
 namespace npos::sys::dev
 {
@@ -36,7 +37,7 @@ namespace npos::sys::dev
     {
         Status compute(Device&, etl::span<const uint8_t> input, etl::span<uint8_t> output);
         Status accumulate(Device&, etl::span<const uint8_t> input);
-        Status accumulateEnd(Device&, etl::span<const uint8_t> input, etl::span<uint8_t> output);
+        Status accumulateEnd(Device&, etl::span<const uint8_t> input, Sha256& output);
     }
 
     namespace backup

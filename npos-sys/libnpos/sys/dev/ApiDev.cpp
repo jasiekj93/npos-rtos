@@ -157,7 +157,7 @@ namespace npos::sys::dev
             return message.getStatus();
         }
 
-        Status accumulateEnd(Device& dev, etl::span<const uint8_t> input, etl::span<uint8_t> output)
+        Status accumulateEnd(Device& dev, etl::span<const uint8_t> input, Sha256& output)
         {
             auto* port = kernel::ipc::SystemBus::getCurrentPort();
 
