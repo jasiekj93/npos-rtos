@@ -36,6 +36,7 @@ examples/priorities \
 examples/sleep \
 examples/message-passing \
 examples/filesystem \
+examples/blinking-led \
 
 # Project libraries
 library_names = \

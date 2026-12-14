@@ -17,16 +17,17 @@ bool Port::add(Handler& handler)
     if(handlers.size() == kernel::ipc::NULL_OBJECT - 1)
         return false;
 
-    handler.setOid(kernel::ipc::Oid{getId(), static_cast<kernel::ipc::ObjectId>(handlers.size())});
     handlers.push_back(&handler);
     return true;
 }
 
 void Port::process()
 {
-    for (auto& handler : handlers)
+    for (auto i = 0; i < handlers.size(); i++)
     {
-        if(not handler->registerName())
+        handlers[i]->setOid(kernel::ipc::Oid{getId(), static_cast<kernel::ipc::ObjectId>(i)});
+
+        if(not handlers[i]->registerName())
             return;
     }
 
