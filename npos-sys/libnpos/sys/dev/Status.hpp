@@ -22,6 +22,7 @@ namespace npos::sys::dev
         BUSY,
         ALREADY_OPENED,
         NO_DEVICE,
-        SYSTEM_ERROR
+        SYSTEM_ERROR,
+        NOT_SUPPORTED = kernel::ipc::Message::MESSAGE_NOT_SUPPORTED 
     };
 }

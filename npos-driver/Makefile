@@ -20,6 +20,7 @@ external_dir := $(project_dir)/external
 # Sources 
 cxx_sources :=  \
 $(wildcard libnpos/driver/*.cpp) \
+$(wildcard libnpos/driver/handler/*.cpp) \
 
 # c_sources := \
 

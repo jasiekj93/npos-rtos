@@ -24,7 +24,7 @@ namespace npos::sys::dev
         if(lookup::api::findDevice(path, device) != lookup::msg::SUCCESS)
             return Status::NO_DEVICE;
 
-        msg::Open message(path);
+        msg::Open message(device);
         port->send(message, device.port);
 
         auto status = message.getStatus();
