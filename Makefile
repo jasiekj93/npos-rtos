@@ -42,6 +42,7 @@ npos-kernel \
 npos-sys \
 npos-littlefs \
 npos-driver \
+npos-driver-emulator \
 
 # optimalization flags
 # export debug_optimalization := 
