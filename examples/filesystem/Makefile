@@ -10,7 +10,7 @@
 # supported_platforms := Pc32 Pc64 ArmA7-Linux ArmA9-Linux Rpi64
 
 # Target
-target := message-passing
+target := filesystem
 
 # Directories
 project_dir ?= ../..
@@ -41,18 +41,24 @@ required_internal_libraries = \
 # libraries
 required_libraries = \
 npos-kernel \
+npos-sys \
+npos-littlefs \
+npos-driver-emulator \
 
 # external libraries
 #	e.g. if include flag is '-I$(external_dir)/libFoo'
 #	write 'libFoo'
 external_library_include_path = \
 etl/include \
+littlefs/littlefs \
 
 external_library_flags = \
+-llittlefs
 
 #	e.g. if link flag is '-L$(external_dir)/libFoo/lib'
 #	write 'libFoo/lib'
 external_library_paths = \
+littlefs/lib/$(PLATFORM)/$(BUILD)
 
 # Linker script
 ldscript = 

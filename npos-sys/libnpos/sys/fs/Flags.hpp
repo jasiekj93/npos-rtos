@@ -10,7 +10,9 @@
 
 namespace npos::sys::fs
 {
-    enum Flags : kernel::ipc::Message::Input::Open::Flags
+    using Flags = unsigned;
+
+    enum Flag : kernel::ipc::Message::Input::Open::Flags
     {
         READ_ONLY = 0x01,
         WRITE_ONLY = 0x02,

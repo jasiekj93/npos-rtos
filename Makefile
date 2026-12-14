@@ -35,6 +35,7 @@ examples/two-contexts \
 examples/priorities \
 examples/sleep \
 examples/message-passing \
+examples/filesystem \
 
 # Project libraries
 library_names = \
