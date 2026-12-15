@@ -39,6 +39,7 @@ examples/filesystem \
 examples/blinking-led \
 examples/compute-hash \
 examples/cli \
+examples/mdlwr-cli \
 
 # Project libraries
 library_names = \

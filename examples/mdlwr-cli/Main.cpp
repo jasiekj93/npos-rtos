@@ -16,6 +16,7 @@
 #include <libnpos/driver/Port.hpp>
 #include <libnpos/driver/handler/UartInterrupt.hpp>
 #include <libnpos/driver/handler/RtcClock.hpp>
+#include <libnpos/driver/handler/HashProcessor.hpp>
 
 #include <libnpos/console/LogPort.hpp>
 #include <libnpos/console/Terminal.hpp>
@@ -33,12 +34,16 @@
 #include <libnpos/console/program/Rmdir.hpp>
 #include <libnpos/console/program/Touch.hpp>
 
-#include 
+#include <libnpos/mdlwr/program/Cp.hpp>
+#include <libnpos/mdlwr/program/Mv.hpp>
+#include <libnpos/mdlwr/program/Rm.hpp>
+#include <libnpos/mdlwr/program/Sha256sum.hpp>
 
 #include <libnpos/driver/emulator/ICache.hpp>
 #include <libnpos/driver/emulator/Flash.hpp>
 #include <libnpos/driver/emulator/Rtc.hpp>
 #include <libnpos/driver/emulator/ConsoleUart.hpp>
+#include <libnpos/driver/emulator/Hash.hpp>
 
 class FakeTickSource : public npos::kernel::TickSource
 {
@@ -57,6 +62,7 @@ int main()
     npos::driver::emulator::ICache cache;
     npos::driver::emulator::Rtc rtc;
     npos::driver::emulator::ConsoleUart consoleUart;
+    npos::driver::emulator::Hash hash;
 
     npos::kernel::nps::SchedulerStatic<5> scheduler(fakeTickSource);
     npos::kernel::ipc::SystemBusStatic<5> systemBus;
@@ -78,6 +84,8 @@ int main()
     driverPort.add(uartInterrupt);
     npos::driver::handler::RtcClock rtcClock("/dev/rtc", rtc);
     driverPort.add(rtcClock);
+    npos::driver::handler::HashProcessor hashProcessor("/dev/hash", hash);
+    driverPort.add(hashProcessor);
 
     npos::console::PortStatic<1024, 10, 20> consolePort("term" , "/dev/tty0", 2);
     scheduler.add(consolePort);
@@ -98,9 +106,13 @@ int main()
     npos::console::program::Mkdir mkdirProgram;
     npos::console::program::Pwd pwdProgram;
     npos::console::program::Random randomProgram;
-    npos::console::program::Rm rmProgram;
     npos::console::program::Rmdir rmdirProgram;
     npos::console::program::Touch touchProgram;
+
+    npos::mdlwr::program::Cp cpProgram;
+    npos::mdlwr::program::Mv mvProgram;
+    npos::mdlwr::program::Rm rmProgram;
+    npos::mdlwr::program::Sha256sum sha256sumProgram("/dev/hash");
 
     terminal.addProgram(catProgram);
     terminal.addProgram(cdProgram);
@@ -111,12 +123,13 @@ int main()
     terminal.addProgram(mkdirProgram);
     terminal.addProgram(pwdProgram);
     terminal.addProgram(randomProgram);
-    terminal.addProgram(rmProgram);
     terminal.addProgram(rmdirProgram);
     terminal.addProgram(touchProgram);
 
-
-
+    terminal.addProgram(cpProgram);
+    terminal.addProgram(mvProgram);
+    terminal.addProgram(rmProgram);
+    terminal.addProgram(sha256sumProgram);
 
     scheduler.run();
 }

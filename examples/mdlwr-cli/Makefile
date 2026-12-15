@@ -10,7 +10,7 @@
 # supported_platforms := Pc32 Pc64 ArmA7-Linux ArmA9-Linux Rpi64
 
 # Target
-target := cli
+target := mdlwr-cli
 
 # Directories
 project_dir ?= ../..
