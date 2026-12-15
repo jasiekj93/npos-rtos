@@ -13,9 +13,8 @@ namespace npos::console::program
     class Pwd : public Program
     {
     public:
-        explicit Pwd(Api& api);
+        Pwd();
 
-        void start(Host& host, etl::string_view) override;
-        void handleResponse(kernel::ipc::Message&) override;
+        int start(etl::string_view args) override;
     };
 }

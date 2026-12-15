@@ -1,14 +1,13 @@
 #include "Port.hpp"
 
-#include <libnpos/sys/dev/Api.hpp>
-
 using namespace npos;
 using namespace npos::console;
 
-Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& messageQueue, etl::string_view deviceName, Priority priority)
+Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& messageQueue,
+    Terminal::ProgramStorageInt& programs, etl::string_view deviceName, Priority priority)
     : kernel::ipc::Port(name, stack, messageQueue, priority)
     , deviceName(deviceName)
-    , terminal()
+    , terminal(*this, programs)
 {
 }
 
@@ -17,22 +16,27 @@ void Port::process()
     if(sys::dev::open(dev, deviceName) != sys::dev::Status::SUCCESS)
         return;
 
-    uint8_t inputBuffer[INPUT_BUFFER_SIZE];
-    size_t bytesRead;
+    terminal.start();
 
-    while(true)
+    uint8_t input[INPUT_BUFFER_SIZE];
+    readErrors = 0;
+
+    while(readErrors < MAX_READ_ERRORS)
     {
-        auto status = sys::dev::transciever::read(dev, INPUT_BUFFER_SIZE, inputBuffer, bytesRead);
+        size_t bytesRead = 0;
+        auto status = sys::dev::transciever::read(dev, INPUT_BUFFER_SIZE, input, bytesRead);
 
         if(status != sys::dev::Status::SUCCESS)
         {
-            if(++readErrors >= MAX_READ_ERRORS)
-                return;
+            readErrors++;
+            continue;
         }
 
         readErrors = 0;
-        terminal.process(etl::span<const uint8_t>(inputBuffer, bytesRead));
+        terminal.process(etl::span<const uint8_t>(input, bytesRead));
     }
+
+    sys::dev::close(dev);
 }
 
 void Port::write(etl::span<const uint8_t> data)

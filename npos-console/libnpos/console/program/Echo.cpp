@@ -6,18 +6,25 @@
 
 #include "Echo.hpp"
 
+#include <etl/span.h>
+#include <etl/string.h>
+
+#include <libnpos/console/Terminal.hpp>
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Echo::Echo(Api& api)
-    : Program(api, "echo", "echo <text> [> | >> <file>] - print or write text")
+Echo::Echo()
+    : Program("echo", "echo <text> [> | >> <file>] - print or write text")
 {
 }
 
-void Echo::start(Host& terminal, etl::string_view args)
+int Echo::start(etl::string_view args)
 {
-    host = &terminal;
-    exitCode = 0;
+    if(not host)
+        return 1;
 
     auto redirect = args.find('>');
 
@@ -25,7 +32,7 @@ void Echo::start(Host& terminal, etl::string_view args)
     {
         host->print(utils::text::trim(args));
         host->print("\r\n");
-        return host->exit(*this, 0);
+        return 0;
     }
 
     auto body = utils::text::trim(args.substr(0, redirect));
@@ -34,85 +41,37 @@ void Echo::start(Host& terminal, etl::string_view args)
     target.remove_prefix(append ? 2 : 1);
     auto name = utils::text::token(target);
 
-    if(name.empty() or body.size() + 1 > data.capacity())
-    {
-        host->print("usage: echo <text> [> | >> <file>]\r\n");
-        return host->exit(*this, 1);
-    }
+    etl::string<Terminal::LINE_SIZE + 1> data;
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("echo: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    if(name.empty() or body.size() + 1 > data.capacity())
+        return usage("echo <text> [> | >> <file>]");
+
+    sys::Path path;
+
+    if(not resolve(name, path))
+        return 1;
 
     data.assign(body.data(), body.size());
     data.push_back('\n');
-    state = State::OPENING;
 
-    sys::fs::api::file::open(*this, etl::string_view(path.c_str(), path.size()),
-        sys::fs::Flags::WRITE_ONLY | sys::fs::Flags::CREATE | (append ? sys::fs::Flags::APPEND : sys::fs::Flags::TRUNCATE));
-}
+    auto location = etl::string_view(path.c_str(), path.size());
+    auto flags = sys::fs::WRITE_ONLY | sys::fs::CREATE | (append ? sys::fs::APPEND : sys::fs::TRUNCATE);
+    sys::fs::File file;
+    auto status = sys::fs::file::open(file, location, static_cast<sys::fs::Flags>(flags));
 
-void Echo::handleResponse(kernel::ipc::Message& message)
-{
-    switch(message.type)
-    {
-    case sys::fs::msg::Type::FILE_OPEN:
-        return onOpen(static_cast<sys::fs::msg::file::Open&>(message));
-    case sys::fs::msg::Type::FILE_WRITE:
-        return onWrite(static_cast<sys::fs::msg::file::Write&>(message));
-    case sys::fs::msg::Type::FILE_CLOSE:
-        return onClose();
-    default:
-        return;
-    }
-}
+    if(status != sys::fs::Status::SUCCESS)
+        return report(status, location);
 
-void Echo::onOpen(sys::fs::msg::file::Open& response)
-{
-    if(state != State::OPENING)
-        return;
+    int exitCode = 0;
+    status = sys::fs::file::write(file, etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>(data.c_str()), data.size()));
 
-    if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-    {
-        report(response.getStatus());
-        state = State::IDLE;
-        return host->exit(*this, exitCode);
-    }
+    if(status != sys::fs::Status::SUCCESS)
+        exitCode = report(status, location);
 
-    file = response.getOpened();
-    state = State::WRITING;
-    sys::fs::api::file::write(*this, file, etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>(data.c_str()), data.size()));
-}
+    status = sys::fs::file::close(file);
 
-void Echo::onWrite(sys::fs::msg::file::Write& response)
-{
-    if(state != State::WRITING)
-        return;
+    if(status != sys::fs::Status::SUCCESS)
+        exitCode = report(status, location);
 
-    if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-        report(response.getStatus());
-
-    state = State::CLOSING;
-    sys::fs::api::file::close(*this, file);
-}
-
-void Echo::onClose()
-{
-    if(state == State::CLOSING)
-    {
-        state = State::IDLE;
-        host->exit(*this, exitCode);
-    }
-}
-
-void Echo::report(sys::fs::msg::Status status)
-{
-    exitCode = 1;
-    host->print("echo: ");
-    host->print(etl::string_view(path.c_str(), path.size()));
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
+    return exitCode;
 }

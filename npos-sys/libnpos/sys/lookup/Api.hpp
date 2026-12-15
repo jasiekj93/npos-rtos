@@ -6,6 +6,7 @@
  * @date 10-12-2026
  */
 
+#include <etl/string.h>
 #include <etl/string_view.h>
 
 #include <libnpos/kernel/ipc/Oid.hpp>
@@ -26,4 +27,7 @@ namespace npos::sys::lookup::api
 
     // Finds the filesystem mounted under the longest path that covers the path ("/" covers every absolute path).
     msg::Status findPath(etl::string_view path, kernel::ipc::Oid& oid);
+
+    // The name a port registered (a device name before a mount path), e.g. to print who sends a log.
+    msg::Status findName(kernel::ipc::PortId port, etl::istring& name);
 }

@@ -100,6 +100,41 @@ TEST(LookupHandle, AnswersAnUnknownRequest)
     CHECK_EQUAL(msg::UNKNOWN_REQUEST, request.output.status);
 }
 
+TEST(LookupHandle, FindsTheNameOfAPort)
+{
+    registerFrom(7, msg::Kind::DEVICE, "uart0", 2);
+    char buffer[32];
+
+    msg::FindName request(7, etl::span<char>(buffer, sizeof(buffer)));
+    lookup.handle(request);
+
+    CHECK_EQUAL(msg::SUCCESS, request.getStatus());
+    CHECK(request.getName() == "uart0");
+}
+
+TEST(LookupHandle, ReportsAPortWithoutAName)
+{
+    registerFrom(7, msg::Kind::DEVICE, "uart0", 2);
+    char buffer[32];
+
+    msg::FindName request(8, etl::span<char>(buffer, sizeof(buffer)));
+    lookup.handle(request);
+
+    CHECK_EQUAL(msg::NOT_FOUND, request.getStatus());
+}
+
+TEST(LookupHandle, DoesNotOverflowABufferThatIsTooSmallForTheName)
+{
+    registerFrom(7, msg::Kind::DEVICE, "uart0", 2);
+    char buffer[4] = {'#', '#', '#', '#'};
+
+    msg::FindName request(7, etl::span<char>(buffer, sizeof(buffer)));
+    lookup.handle(request);
+
+    CHECK_EQUAL(msg::NO_MEMORY, request.getStatus());
+    MEMCMP_EQUAL("####", buffer, 4);
+}
+
 TEST(LookupHandle, IsNamedLookup)
 {
     STRCMP_EQUAL("lookup", lookup.getName().data());

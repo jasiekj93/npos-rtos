@@ -6,30 +6,16 @@
  * @date 13-10-2026
  */
 
-#include <etl/string.h>
-
 #include <libnpos/console/Program.hpp>
-#include <libnpos/console/utils/Text.hpp>
-#include <libnpos/sys/fs/Api.hpp>
 
 namespace npos::console::program
 {
+    // Creates the file when it does not exist, the content of an existing one is not changed.
     class Touch : public Program
     {
     public:
-        explicit Touch(Api& api);
+        Touch();
 
-        void start(Host& terminal, etl::string_view args) override;
-        void handleResponse(kernel::ipc::Message& message) override;
-
-    private:
-        enum class State { IDLE, OPENING, CLOSING };
-
-        void report(sys::fs::msg::Status status);
-
-        Host* host = nullptr;
-        State state = State::IDLE;
-        etl::string<utils::text::MAX_PATH> path;
-        int exitCode = 0;
+        int start(etl::string_view args) override;
     };
 }

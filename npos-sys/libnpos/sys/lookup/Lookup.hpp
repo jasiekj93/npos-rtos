@@ -10,6 +10,7 @@
 #include <libnpos/sys/lookup/Registry.hpp>
 #include <libnpos/sys/lookup/msg/Register.hpp>
 #include <libnpos/sys/lookup/msg/Find.hpp>
+#include <libnpos/sys/lookup/msg/FindName.hpp>
 
 namespace npos::sys::lookup
 {
@@ -29,6 +30,7 @@ namespace npos::sys::lookup
     protected:
         void onRegister(msg::Register&);
         void onFind(msg::Find&);
+        void onFindName(msg::FindName&);
 
     private:
         Registry& registry;

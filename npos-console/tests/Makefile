@@ -14,6 +14,8 @@ external_dir := $(project_dir)/external
 # Sources 
 cxx_sources :=  \
 $(wildcard *.cpp) \
+$(wildcard utils/*.cpp) \
+$(wildcard program/*.cpp) \
 
 # Includes
 # npos/ only provides libnpos/Version.hpp, -isystem keeps it behind the other include paths
@@ -21,7 +23,9 @@ cxx_includes := \
 -I. \
 -I$(project_dir)/npos-kernel \
 -I$(project_dir)/npos-sys \
--isystem $(project_dir)/npos \
+-I$(project_dir)/npos-littlefs \
+-I$(project_dir)/npos-driver \
+-I$(project_dir)/npos-driver-emulator \
 
 # Defines
 cxx_defs := \

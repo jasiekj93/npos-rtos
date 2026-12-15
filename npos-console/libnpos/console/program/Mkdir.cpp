@@ -6,51 +6,35 @@
 
 #include "Mkdir.hpp"
 
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Mkdir::Mkdir(Api& api)
-    : Program(api, "mkdir", "mkdir <dir> - create a directory")
+Mkdir::Mkdir()
+    : Program("mkdir", "mkdir <dir> - create a directory")
 {
 }
 
-void Mkdir::start(Host& terminal, etl::string_view args)
+int Mkdir::start(etl::string_view args)
 {
-    host = &terminal;
+    if(not host)
+        return 1;
+
     auto rest = args;
     auto name = utils::text::token(rest);
 
     if(name.empty())
-    {
-        host->print("usage: mkdir <dir>\r\n");
-        return host->exit(*this, 1);
-    }
+        return usage("mkdir <dir>");
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("mkdir: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    sys::Path path;
 
-    waiting = true;
-    sys::fs::api::dir::make(*this, etl::string_view(path.c_str(), path.size()));
-}
+    if(not resolve(name, path))
+        return 1;
 
-void Mkdir::handleResponse(kernel::ipc::Message& message)
-{
-    if(message.type != sys::fs::msg::Type::DIR_MAKE or not waiting)
-        return;
+    auto location = etl::string_view(path.c_str(), path.size());
+    auto status = sys::fs::dir::make(location);
 
-    waiting = false;
-    auto status = static_cast<sys::fs::msg::dir::Make&>(message).getStatus();
-
-    if(status == sys::fs::msg::Status::SUCCESS)
-        return host->exit(*this, 0);
-
-    host->print("mkdir: ");
-    host->print(etl::string_view(path.c_str(), path.size()));
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
-    host->exit(*this, 1);
+    return (status == sys::fs::Status::SUCCESS) ? 0 : report(status, location);
 }

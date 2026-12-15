@@ -17,7 +17,8 @@ namespace npos::sys::lookup::msg
         REGISTER_DEVICE = sys::msg::type::LOOKUP,
         REGISTER_PATH,              
         FIND_DEVICE,                
-        FIND_PATH,                 
+        FIND_PATH,
+        FIND_NAME,
     };
 
     enum class Kind : uint8_t

@@ -38,6 +38,14 @@ namespace
         msg::Status etcFileFound = msg::UNKNOWN_REQUEST;
         ipc::Oid etcFile = ipc::NULL_OID;
         msg::Status secondRoot = msg::UNKNOWN_REQUEST;
+
+        msg::Status driverNameFound = msg::UNKNOWN_REQUEST;
+        etl::string<64> driverName;
+        msg::Status ramNameFound = msg::UNKNOWN_REQUEST;
+        etl::string<64> ramName;
+        msg::Status clientNameFound = msg::SUCCESS;
+        etl::string<4> tooShort;
+        msg::Status tooShortFound = msg::UNKNOWN_REQUEST;
     };
 
     Results results;
@@ -108,6 +116,12 @@ namespace
             results.ramFileFound = api::findPath("/ram/file.txt", results.ramFile);
             results.etcFileFound = api::findPath("/etc/file.txt", results.etcFile);
             results.secondRoot = api::registerPath("/");
+
+            // The ports are 0 lookup, 1 root, 2 ram, 3 driver, 4 this client.
+            results.driverNameFound = api::findName(3, results.driverName);
+            results.ramNameFound = api::findName(2, results.ramName);
+            results.clientNameFound = api::findName(4, results.ramName);
+            results.tooShortFound = api::findName(3, results.tooShort);
 
             nps::Scheduler::stop();
         }
@@ -189,6 +203,13 @@ TEST(LookupApi, PortsRegisterThemselvesAndTheClientFindsThem)
     CHECK_EQUAL(1, results.etcFile.port);
 
     CHECK_EQUAL(msg::ALREADY_EXISTS, results.secondRoot);
+
+    CHECK_EQUAL(msg::SUCCESS, results.driverNameFound);
+    STRCMP_EQUAL("uart0", results.driverName.c_str());
+    CHECK_EQUAL(msg::SUCCESS, results.ramNameFound);
+    STRCMP_EQUAL("/ram", results.ramName.c_str());
+    CHECK_EQUAL(msg::NOT_FOUND, results.clientNameFound);
+    CHECK_EQUAL(msg::NO_MEMORY, results.tooShortFound);
 }
 
 TEST(LookupApi, ReportsThatTheLookupDoesNotRun)

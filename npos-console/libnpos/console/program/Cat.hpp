@@ -18,11 +18,8 @@ namespace npos::console::program
     class Cat : public Program
     {
     public:
-        explicit Cat();
+        Cat();
 
         int start(etl::string_view args) override;
-
-    protected:
-        int report(sys::fs::Status status, etl::string_view path);
     };
 }

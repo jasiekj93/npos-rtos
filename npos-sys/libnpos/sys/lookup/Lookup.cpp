@@ -39,6 +39,10 @@ void Lookup::handle(ipc::Message& message)
             onFind(static_cast<msg::Find&>(message));
             break;
 
+        case msg::FIND_NAME:
+            onFindName(static_cast<msg::FindName&>(message));
+            break;
+
         default:
             message.output.status = msg::UNKNOWN_REQUEST;
             break;
@@ -74,4 +78,17 @@ void Lookup::onFind(msg::Find& request)
         request.setStatus(msg::NOT_FOUND);
     else
         request.setFound(entry->oid, consumed).setStatus(msg::SUCCESS);
+}
+
+void Lookup::onFindName(msg::FindName& request)
+{
+    auto* entry = registry.findName(request.getPort());
+
+    if(entry == nullptr)
+        return void(request.setStatus(msg::NOT_FOUND));
+
+    if(not request.setName(etl::string_view(entry->name.data(), entry->name.size())))
+        return void(request.setStatus(msg::NO_MEMORY));
+
+    request.setStatus(msg::SUCCESS);
 }

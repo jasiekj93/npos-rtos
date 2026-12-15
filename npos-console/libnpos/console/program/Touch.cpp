@@ -6,67 +6,41 @@
 
 #include "Touch.hpp"
 
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Touch::Touch(Api& api)
-    : Program(api, "touch", "touch <file> - create an empty file")
+Touch::Touch()
+    : Program("touch", "touch <file> - create an empty file")
 {
 }
 
-void Touch::start(Host& terminal, etl::string_view args)
+int Touch::start(etl::string_view args)
 {
-    host = &terminal;
+    if(not host)
+        return 1;
+
     auto rest = args;
     auto name = utils::text::token(rest);
 
     if(name.empty())
-    {
-        host->print("usage: touch <file>\r\n");
-        return host->exit(*this, 1);
-    }
+        return usage("touch <file>");
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("touch: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    sys::Path path;
 
-    exitCode = 0;
-    state = State::OPENING;
-    sys::fs::api::file::open(*this, etl::string_view(path.c_str(), path.size()),
-        sys::fs::Flags::WRITE_ONLY | sys::fs::Flags::CREATE);
-}
+    if(not resolve(name, path))
+        return 1;
 
-void Touch::handleResponse(kernel::ipc::Message& message)
-{
-    if(message.type == sys::fs::msg::Type::FILE_OPEN and state == State::OPENING)
-    {
-        auto& response = static_cast<sys::fs::msg::file::Open&>(message);
+    auto location = etl::string_view(path.c_str(), path.size());
+    sys::fs::File file;
+    auto status = sys::fs::file::open(file, location, static_cast<sys::fs::Flags>(sys::fs::WRITE_ONLY | sys::fs::CREATE));
 
-        if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-        {
-            report(response.getStatus());
-            state = State::IDLE;
-            return host->exit(*this, exitCode);
-        }
+    if(status != sys::fs::Status::SUCCESS)
+        return report(status, location);
 
-        state = State::CLOSING;
-        sys::fs::api::file::close(*this, response.getOpened());
-    }
-    else if(message.type == sys::fs::msg::Type::FILE_CLOSE and state == State::CLOSING)
-    {
-        state = State::IDLE;
-        host->exit(*this, exitCode);
-    }
-}
+    status = sys::fs::file::close(file);
 
-void Touch::report(sys::fs::msg::Status status)
-{
-    exitCode = 1;
-    host->print("touch: ");
-    host->print(etl::string_view(path.c_str(), path.size()));
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
+    return (status == sys::fs::Status::SUCCESS) ? 0 : report(status, location);
 }

@@ -6,187 +6,116 @@
 
 #include "Hexdump.hpp"
 
+#include <etl/span.h>
+#include <etl/string.h>
+
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Hexdump::Hexdump(Api& api)
-    : Program(api, "hexdump", "hexdump <file> - print file contents as hex and ASCII")
+namespace
+{
+    using Line = etl::string<96>;
+
+    void appendOffset(Line& line, uint32_t offset)
+    {
+        for(int shift = 24; shift >= 0; shift -= 8)
+            npos::console::utils::text::appendHex(line, static_cast<uint8_t>(offset >> shift));
+    }
+
+    void format(Line& line, uint32_t offset, const uint8_t* data, size_t length)
+    {
+        line.clear();
+        appendOffset(line, offset);
+        line += "  ";
+
+        for(size_t i = 0; i < Hexdump::BYTES_PER_LINE; ++i)
+        {
+            if(i < length)
+                npos::console::utils::text::appendHex(line, data[i]);
+            else
+                line += "  ";
+
+            line.push_back(' ');
+
+            if(i == Hexdump::BYTES_PER_LINE / 2 - 1)
+                line.push_back(' ');
+        }
+
+        line += " |";
+
+        for(size_t i = 0; i < length; ++i)
+            line.push_back(data[i] >= 0x20 and data[i] < 0x7F ? static_cast<char>(data[i]) : '.');
+
+        line += "|\r\n";
+    }
+}
+
+Hexdump::Hexdump()
+    : Program("hexdump", "hexdump <file> - print file contents as hex and ASCII")
 {
 }
 
-void Hexdump::start(Host& terminal, etl::string_view args)
+int Hexdump::start(etl::string_view args)
 {
-    host = &terminal;
+    if(not host)
+        return 1;
+
     auto rest = args;
     auto name = utils::text::token(rest);
 
     if(name.empty())
+        return usage("hexdump <file>");
+
+    sys::Path path;
+
+    if(not resolve(name, path))
+        return 1;
+
+    auto location = etl::string_view(path.c_str(), path.size());
+    sys::fs::File file;
+    auto status = sys::fs::file::open(file, location, sys::fs::READ_ONLY);
+
+    if(status != sys::fs::Status::SUCCESS)
+        return report(status, location);
+
+    int exitCode = 0;
+    uint8_t buffer[BYTES_PER_LINE];
+    uint32_t offset = 0;
+    size_t length = 0;
+    Line line;
+
+    while(true)
     {
-        host->print("usage: hexdump <file>\r\n");
-        return host->exit(*this, 1);
+        status = sys::fs::file::read(file, etl::span<uint8_t>(buffer, sizeof(buffer)), sizeof(buffer), length);
+
+        if(status != sys::fs::Status::SUCCESS)
+        {
+            exitCode = report(status, location);
+            break;
+        }
+
+        if(length == 0)
+        {
+            // Final line with the total size, like the classic hexdump.
+            line.clear();
+            appendOffset(line, offset);
+            line += "\r\n";
+            host->print(etl::string_view(line.c_str(), line.size()));
+            break;
+        }
+
+        format(line, offset, buffer, length);
+        host->print(etl::string_view(line.c_str(), line.size()));
+        offset += static_cast<uint32_t>(length);
     }
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("hexdump: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    status = sys::fs::file::close(file);
 
-    exitCode = 0;
-    fileOffset = 0;
-    line.clear();
-    printed = 0;
-    waiting = false;
-    state = State::OPENING;
-    sys::fs::api::file::open(*this, etl::string_view(path.c_str(), path.size()), sys::fs::Flags::READ_ONLY);
-}
+    if(status != sys::fs::Status::SUCCESS)
+        exitCode = report(status, location);
 
-void Hexdump::resume()
-{
-    if(waiting)
-        print();
-}
-
-void Hexdump::handleResponse(kernel::ipc::Message& message)
-{
-    switch(message.type)
-    {
-    case sys::fs::msg::Type::FILE_OPEN:
-        return onOpen(static_cast<sys::fs::msg::file::Open&>(message));
-    case sys::fs::msg::Type::FILE_READ:
-        return onRead(static_cast<sys::fs::msg::file::Read&>(message));
-    case sys::fs::msg::Type::FILE_CLOSE:
-        return onClose();
-    default:
-        return;
-    }
-}
-
-void Hexdump::onOpen(sys::fs::msg::file::Open& response)
-{
-    if(state != State::OPENING)
-        return;
-
-    if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-    {
-        report(response.getStatus());
-        state = State::IDLE;
-        return host->exit(*this, exitCode);
-    }
-
-    file = response.getOpened();
-    state = State::READING;
-    readNext();
-}
-
-void Hexdump::onRead(sys::fs::msg::file::Read& response)
-{
-    if(state != State::READING)
-        return;
-
-    if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-    {
-        report(response.getStatus());
-        return close();
-    }
-
-    length = response.getOutputLength();
-
-    if(length == 0)
-    {
-        // Final line with the total size, like the classic hexdump.
-        line.clear();
-        appendOffset(fileOffset);
-        line += "\r\n";
-        printed = 0;
-        finishing = true;
-        return print();
-    }
-
-    format();
-    finishing = false;
-    printed = 0;
-    print();
-}
-
-void Hexdump::onClose()
-{
-    if(state == State::CLOSING)
-    {
-        state = State::IDLE;
-        host->exit(*this, exitCode);
-    }
-}
-
-void Hexdump::appendHex(uint32_t value, int digits)
-{
-    static constexpr char HEX[] = "0123456789abcdef";
-    for(int shift = (digits - 1) * 4; shift >= 0; shift -= 4)
-        line.push_back(HEX[(value >> shift) & 0xF]);
-}
-
-void Hexdump::appendOffset(size_t offset)
-{
-    appendHex(static_cast<uint32_t>(offset), 8);
-}
-
-void Hexdump::format()
-{
-    line.clear();
-    appendOffset(fileOffset);
-    line += "  ";
-
-    for(size_t i = 0; i < BYTES_PER_LINE; ++i)
-    {
-        if(i < length)
-            appendHex(buffer[i], 2);
-        else
-            line += "  ";
-
-        line.push_back(' ');
-        if(i == BYTES_PER_LINE / 2 - 1)
-            line.push_back(' ');
-    }
-
-    line += " |";
-    for(size_t i = 0; i < length; ++i)
-        line.push_back(buffer[i] >= 0x20 and buffer[i] < 0x7F ? static_cast<char>(buffer[i]) : '.');
-    line += "|\r\n";
-
-    fileOffset += length;
-}
-
-void Hexdump::print()
-{
-    printed += host->print(etl::string_view(line.c_str() + printed, line.size() - printed));
-
-    waiting = printed < line.size();
-    if(waiting)
-        return;
-
-    if(finishing)
-        return close();
-
-    readNext();
-}
-
-void Hexdump::readNext()
-{
-    sys::fs::api::file::read(*this, file, BYTES_PER_LINE, etl::span<uint8_t>(buffer, sizeof(buffer)));
-}
-
-void Hexdump::close()
-{
-    state = State::CLOSING;
-    sys::fs::api::file::close(*this, file);
-}
-
-void Hexdump::report(sys::fs::msg::Status status)
-{
-    exitCode = 1;
-    host->print("hexdump: ");
-    host->print(etl::string_view(path.c_str(), path.size()));
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
+    return exitCode;
 }

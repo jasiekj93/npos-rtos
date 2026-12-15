@@ -6,20 +6,27 @@
 
 #include "Date.hpp"
 
+#include <etl/string.h>
+
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/dev/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Date::Date(Api& api, etl::string_view clockName)
-    : Program(api, "date", "date [-s YYYY-MM-DD [HH:MM[:SS]]] - show or set the date and time")
+Date::Date(etl::string_view clockName)
+    : Program("date", "date [-s YYYY-MM-DD [HH:MM[:SS]]] - show or set the date and time")
     , clockName(clockName)
 {
 }
 
-void Date::start(Host& terminal, etl::string_view args)
+int Date::start(etl::string_view args)
 {
-    host = &terminal;
-    setting = false;
+    if(not host)
+        return 1;
 
+    bool setting = false;
+    sys::dev::Timestamp timestamp = 0;
     auto rest = utils::text::trim(args);
 
     if(not rest.empty())
@@ -31,112 +38,47 @@ void Date::start(Host& terminal, etl::string_view args)
             not utils::text::parseDateTime(rest, dateTime) or
             not utils::text::toTimestamp(dateTime, timestamp))
         {
-            host->print("usage: date [-s YYYY-MM-DD [HH:MM[:SS]]]\r\n");
-            return host->exit(*this, 1);
+            return usage("date [-s YYYY-MM-DD [HH:MM[:SS]]]");
         }
 
         setting = true;
     }
 
-    if(opened)
-        return request();
+    sys::dev::Device clock;
+    auto status = sys::dev::open(clock, clockName);
 
-    state = State::OPENING;
-    sys::dev::api::open(*this, clockName);
-    sys::dev::api::timerRegister(*this, sys::dev::msg::Timer::Mode::SINGLE_SHOT, OPEN_TIMEOUT);
-    timers++;
-}
-
-void Date::handleResponse(kernel::ipc::Message& message)
-{
-    switch(message.type)
-    {
-    case sys::dev::msg::Type::OPEN:
-        return onOpen(static_cast<sys::dev::msg::Open&>(message));
-    case sys::dev::msg::Type::TIMER:
-        return onTimer();
-    case sys::dev::msg::Type::CLOCK:
-        return onClock(static_cast<sys::dev::msg::Clock&>(message));
-    default:
-        return;
-    }
-}
-
-void Date::onOpen(sys::dev::msg::Open& response)
-{
-    if(state != State::OPENING)
-        return;
-
-    if(response.getStatus() != sys::dev::msg::Open::Status::SUCCESS)
-    {
-        host->print("date: cannot open ");
-        host->print(clockName);
-        host->print("\r\n");
-        return finish(1);
-    }
-
-    clock = response.getOpened();
-    opened = true;
-    request();
-}
-
-void Date::onTimer()
-{
-    if(timers > 0)
-        timers--;
-
-    if(timers == 0 and state == State::OPENING)
+    if(status != sys::dev::Status::SUCCESS)
     {
         host->print("date: ");
         host->print(clockName);
-        host->print(": no such device\r\n");
-        finish(1);
-    }
-}
-
-void Date::onClock(sys::dev::msg::Clock& response)
-{
-    if(state != State::WORKING)
-        return;
-
-    if(response.getStatus() != sys::dev::msg::Clock::Status::SUCCESS)
-    {
-        host->print("date: ");
-        host->print(describe(response.getStatus()));
+        host->print(": ");
+        host->print(utils::text::describe(status));
         host->print("\r\n");
-        return finish(1);
+        return 1;
     }
-
-    etl::string<32> text;
-    utils::text::formatDateTime(text, utils::text::toDateTime(response.getOutputTimestamp()));
-    text.append("\r\n");
-    host->print(etl::string_view(text.data(), text.size()));
-    finish(0);
-}
-
-void Date::request()
-{
-    state = State::WORKING;
 
     if(setting)
-        sys::dev::api::setTime(*this, clock, timestamp);
+        status = sys::dev::clock::setTime(clock, timestamp);
     else
-        sys::dev::api::getTime(*this, clock);
-}
+        status = sys::dev::clock::getTime(clock, timestamp);
 
-void Date::finish(int code)
-{
-    state = State::IDLE;
-    host->exit(*this, code);
-}
+    int exitCode = 0;
 
-const char* Date::describe(sys::dev::msg::Clock::Status status)
-{
-    switch(status)
+    if(status == sys::dev::Status::SUCCESS)
     {
-    case sys::dev::msg::Clock::Status::DEVICE_FAILURE: return "clock failure";
-    case sys::dev::msg::Clock::Status::INVALID_TIMESTAMP: return "date out of the supported range";
-    case sys::dev::msg::Clock::Status::NOT_INITIALIZED: return "clock not initialized";
-    default: return "unknown error";
+        etl::string<32> text;
+        utils::text::formatDateTime(text, utils::text::toDateTime(timestamp));
+        text.append("\r\n");
+        host->print(etl::string_view(text.c_str(), text.size()));
     }
+    else
+    {
+        host->print("date: ");
+        host->print(status == sys::dev::Status::INVALID_PARAMETER ? "date out of the supported range" : utils::text::describe(status));
+        host->print("\r\n");
+        exitCode = 1;
+    }
+
+    sys::dev::close(clock);
+    return exitCode;
 }

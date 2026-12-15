@@ -6,37 +6,37 @@
 
 #include "Random.hpp"
 
+#include <etl/span.h>
+#include <etl/string.h>
+
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Random::Random(Api& api, uint32_t seed)
-    : Program(api, "random", "random <size> [> | >> <file>] - random bytes as hex or written to a file")
+Random::Random(uint32_t seed)
+    : Program("random", "random <size> [> | >> <file>] - random bytes as hex or written to a file")
     , generator(seed)
 {
 }
 
-void Random::start(Host& terminal, etl::string_view args)
+int Random::start(etl::string_view args)
 {
-    host = &terminal;
-    exitCode = 0;
-    offset = 0;
-    waiting = false;
-    line.clear();
+    if(not host)
+        return 1;
+
+    static constexpr char USAGE[] = "random <size> [> | >> <file>]";
 
     auto redirect = args.find('>');
-    auto size = utils::text::trim(redirect == etl::string_view::npos ? args : args.substr(0, redirect));
+    auto text = utils::text::trim(redirect == etl::string_view::npos ? args : args.substr(0, redirect));
+    uint32_t size = 0;
 
-    if(not utils::text::parseNumber(size, remaining))
-    {
-        host->print("usage: random <size> [> | >> <file>]\r\n");
-        return host->exit(*this, 1);
-    }
+    if(not utils::text::parseNumber(text, size))
+        return usage(USAGE);
 
     if(redirect == etl::string_view::npos)
-    {
-        state = State::PRINTING;
-        return printNext();
-    }
+        return print(size);
 
     auto target = args.substr(redirect);
     bool append = target.size() > 1 and target[1] == '>';
@@ -44,41 +44,14 @@ void Random::start(Host& terminal, etl::string_view args)
     auto name = utils::text::token(target);
 
     if(name.empty())
-    {
-        host->print("usage: random <size> [> | >> <file>]\r\n");
-        return host->exit(*this, 1);
-    }
+        return usage(USAGE);
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("random: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    sys::Path path;
 
-    state = State::OPENING;
-    sys::fs::api::file::open(*this, etl::string_view(path.c_str(), path.size()),
-        sys::fs::Flags::WRITE_ONLY | sys::fs::Flags::CREATE | (append ? sys::fs::Flags::APPEND : sys::fs::Flags::TRUNCATE));
-}
+    if(not resolve(name, path))
+        return 1;
 
-void Random::resume()
-{
-    if(waiting and state == State::PRINTING)
-        printNext();
-}
-
-void Random::handleResponse(kernel::ipc::Message& message)
-{
-    switch(message.type)
-    {
-    case sys::fs::msg::Type::FILE_OPEN:
-        return onOpen(static_cast<sys::fs::msg::file::Open&>(message));
-    case sys::fs::msg::Type::FILE_WRITE:
-        return onWrite(static_cast<sys::fs::msg::file::Write&>(message));
-    case sys::fs::msg::Type::FILE_CLOSE:
-        return onClose();
-    default:
-        return;
-    }
+    return write(etl::string_view(path.c_str(), path.size()), size, append);
 }
 
 uint8_t Random::nextByte()
@@ -95,107 +68,60 @@ uint8_t Random::nextByte()
     return value;
 }
 
-void Random::printNext()
+int Random::print(uint32_t size)
 {
-    while(true)
+    etl::string<BYTES_PER_LINE * 2 + 2> line;
+
+    while(size > 0)
     {
-        waiting = false;
+        auto count = size < BYTES_PER_LINE ? size : BYTES_PER_LINE;
+        line.clear();
 
-        if(offset == line.size())
+        for(size_t i = 0; i < count; i++)
+            utils::text::appendHex(line, nextByte());
+
+        line.append("\r\n");
+        host->print(etl::string_view(line.c_str(), line.size()));
+        size -= static_cast<uint32_t>(count);
+    }
+
+    return 0;
+}
+
+int Random::write(etl::string_view path, uint32_t size, bool append)
+{
+    auto flags = sys::fs::WRITE_ONLY | sys::fs::CREATE | (append ? sys::fs::APPEND : sys::fs::TRUNCATE);
+    sys::fs::File file;
+    auto status = sys::fs::file::open(file, path, static_cast<sys::fs::Flags>(flags));
+
+    if(status != sys::fs::Status::SUCCESS)
+        return report(status, path);
+
+    int exitCode = 0;
+    uint8_t buffer[64];
+
+    while(size > 0)
+    {
+        size_t chunk = size < sizeof(buffer) ? size : sizeof(buffer);
+
+        for(size_t i = 0; i < chunk; i++)
+            buffer[i] = nextByte();
+
+        status = sys::fs::file::write(file, etl::span<const uint8_t>(buffer, chunk));
+
+        if(status != sys::fs::Status::SUCCESS)
         {
-            if(remaining == 0)
-            {
-                state = State::IDLE;
-                return host->exit(*this, 0);
-            }
-
-            auto count = remaining < BYTES_PER_LINE ? remaining : BYTES_PER_LINE;
-            line.clear();
-            offset = 0;
-
-            for(size_t i = 0; i < count; i++)
-                utils::text::appendHex(line, nextByte());
-
-            line.append("\r\n");
-            remaining -= static_cast<uint32_t>(count);
+            exitCode = report(status, path);
+            break;
         }
 
-        offset += host->print(etl::string_view(line.data() + offset, line.size() - offset));
-
-        if(offset < line.size())
-        {
-            waiting = true;
-            return;
-        }
-    }
-}
-
-void Random::onOpen(sys::fs::msg::file::Open& response)
-{
-    if(state != State::OPENING)
-        return;
-
-    if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-    {
-        report(response.getStatus());
-        state = State::IDLE;
-        return host->exit(*this, exitCode);
+        size -= static_cast<uint32_t>(chunk);
     }
 
-    file = response.getOpened();
-    state = State::WRITING;
-    writeNext();
-}
+    status = sys::fs::file::close(file);
 
-void Random::onWrite(sys::fs::msg::file::Write& response)
-{
-    if(state != State::WRITING)
-        return;
+    if(status != sys::fs::Status::SUCCESS)
+        exitCode = report(status, path);
 
-    if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-    {
-        report(response.getStatus());
-        return close();
-    }
-
-    remaining -= static_cast<uint32_t>(chunk);
-    writeNext();
-}
-
-void Random::onClose()
-{
-    if(state == State::CLOSING)
-    {
-        state = State::IDLE;
-        host->exit(*this, exitCode);
-    }
-}
-
-void Random::writeNext()
-{
-    if(remaining == 0)
-        return close();
-
-    chunk = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
-
-    for(size_t i = 0; i < chunk; i++)
-        buffer[i] = nextByte();
-
-    sys::fs::api::file::write(*this, file, etl::span<const uint8_t>(buffer, chunk));
-}
-
-void Random::close()
-{
-    state = State::CLOSING;
-    sys::fs::api::file::close(*this, file);
-}
-
-void Random::report(sys::fs::msg::Status status)
-{
-    exitCode = 1;
-    host->print("random: ");
-    host->print(etl::string_view(path.c_str(), path.size()));
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
+    return exitCode;
 }

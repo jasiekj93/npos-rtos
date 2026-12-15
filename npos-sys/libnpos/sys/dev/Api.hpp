@@ -23,7 +23,7 @@ namespace npos::sys::dev
     namespace clock
     {
         Status getTime(Device&, Timestamp&);
-        Status setTime(Device&, Timestamp);
+        Status setTime(Device&, const Timestamp&);
     }
 
     namespace led

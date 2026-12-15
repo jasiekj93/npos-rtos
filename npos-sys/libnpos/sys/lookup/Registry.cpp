@@ -65,6 +65,25 @@ const Registry::Entry* Registry::findPath(etl::string_view path) const
     return longest;
 }
 
+const Registry::Entry* Registry::findName(kernel::ipc::PortId port) const
+{
+    const Entry* path = nullptr;
+
+    for(const auto& entry : entries)
+    {
+        if(entry.oid.port != port)
+            continue;
+
+        if(entry.kind == msg::Kind::DEVICE)
+            return &entry;
+
+        if(path == nullptr)
+            path = &entry;
+    }
+
+    return path;
+}
+
 size_t Registry::getConsumedLength(const Entry& mountPath)
 {
     return mountPath.name.size() == 1 ? 0 : mountPath.name.size();

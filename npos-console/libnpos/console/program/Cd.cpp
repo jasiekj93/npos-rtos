@@ -6,59 +6,41 @@
 
 #include "Cd.hpp"
 
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Cd::Cd(Api& api)
-    : Program(api, "cd", "cd [dir] - change working directory")
+Cd::Cd()
+    : Program("cd", "cd [dir] - change working directory")
 {
 }
 
-void Cd::start(Host& terminal, etl::string_view args)
+int Cd::start(etl::string_view args)
 {
-    host = &terminal;
+    if(not host)
+        return 1;
+
     auto rest = args;
     auto name = utils::text::token(rest);
 
     if(name.empty())
         name = "/";
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("cd: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    sys::Path path;
 
-    exitCode = 0;
-    state = State::OPENING;
-    sys::fs::api::dir::open(*this, etl::string_view(path.c_str(), path.size()));
-}
+    if(not resolve(name, path))
+        return 1;
 
-void Cd::handleResponse(kernel::ipc::Message& message)
-{
-    if(message.type == sys::fs::msg::Type::DIR_OPEN and state == State::OPENING)
-    {
-        auto& response = static_cast<sys::fs::msg::dir::Open&>(message);
+    auto location = etl::string_view(path.c_str(), path.size());
+    sys::fs::Dir dir;
+    auto status = sys::fs::dir::open(dir, location);
 
-        if(response.getStatus() != sys::fs::msg::Status::SUCCESS)
-        {
-            exitCode = 1;
-            host->print("cd: ");
-            host->print(etl::string_view(path.c_str(), path.size()));
-            host->print(": ");
-            host->print(utils::text::describe(response.getStatus()));
-            host->print("\r\n");
-            state = State::IDLE;
-            return host->exit(*this, exitCode);
-        }
+    if(status != sys::fs::Status::SUCCESS)
+        return report(status, location);
 
-        host->setWorkingDirectory(etl::string_view(path.c_str(), path.size()));
-        state = State::CLOSING;
-        sys::fs::api::dir::close(*this, response.getOpened());
-    }
-    else if(message.type == sys::fs::msg::Type::DIR_CLOSE and state == State::CLOSING)
-    {
-        state = State::IDLE;
-        host->exit(*this, exitCode);
-    }
+    host->setWorkingDirectory(location);
+    sys::fs::dir::close(dir);
+    return 0;
 }

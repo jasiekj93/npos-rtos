@@ -8,18 +8,17 @@
 
 using namespace npos::console::program;
 
-Pwd::Pwd(Api& api)
-    : Program(api, "pwd", "pwd - print working directory")
+Pwd::Pwd()
+    : Program("pwd", "pwd - print working directory")
 {
 }
 
-void Pwd::start(Host& host, etl::string_view)
+int Pwd::start(etl::string_view)
 {
-    host.print(host.getWorkingDirectory());
-    host.print("\r\n");
-    host.exit(*this, 0);
-}
+    if(not host)
+        return 1;
 
-void Pwd::handleResponse(kernel::ipc::Message&)
-{
+    host->print(host->getWorkingDirectory());
+    host->print("\r\n");
+    return 0;
 }

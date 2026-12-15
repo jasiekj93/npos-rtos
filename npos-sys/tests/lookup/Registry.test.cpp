@@ -150,3 +150,39 @@ TEST(Registry, RootDoesNotCoverARelativePath)
     CHECK(registry.findPath("") == nullptr);
     CHECK(registry.findPath("/") != nullptr);
 }
+
+TEST(Registry, FindsAPortByTheNameItRegistered)
+{
+    registry.add(msg::Kind::DEVICE, "uart0", oid(3, 0));
+
+    auto* entry = registry.findName(3);
+
+    CHECK(entry != nullptr);
+    STRCMP_EQUAL("uart0", entry->name.c_str());
+}
+
+TEST(Registry, PrefersADeviceNameToAMountPath)
+{
+    registry.add(msg::Kind::PATH, "/ram", oid(3));
+    registry.add(msg::Kind::DEVICE, "flash0", oid(3, 1));
+
+    auto* entry = registry.findName(3);
+
+    CHECK(entry != nullptr);
+    STRCMP_EQUAL("flash0", entry->name.c_str());
+}
+
+TEST(Registry, GivesTheFirstNameOfAPortThatRegisteredMany)
+{
+    registry.add(msg::Kind::DEVICE, "uart0", oid(3, 0));
+    registry.add(msg::Kind::DEVICE, "uart1", oid(3, 1));
+
+    STRCMP_EQUAL("uart0", registry.findName(3)->name.c_str());
+}
+
+TEST(Registry, FindsNoNameOfAPortThatRegisteredNothing)
+{
+    registry.add(msg::Kind::DEVICE, "uart0", oid(3, 0));
+
+    CHECK(registry.findName(4) == nullptr);
+}

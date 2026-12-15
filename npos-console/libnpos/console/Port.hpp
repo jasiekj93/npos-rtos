@@ -7,34 +7,55 @@
  */
 
 #include <libnpos/kernel/ipc/Port.hpp>
+#include <libnpos/sys/dev/Api.hpp>
 #include <libnpos/console/Terminal.hpp>
 
 namespace npos::console
 {
+    /**
+     * @brief Connects a Terminal with a transceiver device (e.g. an UART): reads the typed bytes and writes
+     * what the terminal prints. It is the only writer of the device, the logs of the LogPort go out through it too.
+     * The programs run in the fiber of this port.
+     *
+     * The read waits for bytes, and a device that is being read can't be written, so the text put in the terminal
+     * by the LogPort goes out after the next typed byte.
+     */
     class Port : public kernel::ipc::Port, public Terminal::Output
     {
     public:
+        // The port gives up after that many reads that failed in a row.
         static constexpr unsigned MAX_READ_ERRORS = 3;
         static constexpr size_t INPUT_BUFFER_SIZE = 128;
-        static constexpr size_t OUTPUT_BUFFER_SIZE = 256;
 
-        Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, 
+        Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, Terminal::ProgramStorageInt&,
             etl::string_view deviceName, Priority priority = 0);
 
         void process() override;
 
         inline auto& getTerminal() { return terminal; }
 
-        // Terminal::Output
+        // Terminal::Output. A failed write is lost, there is nobody to tell.
         void write(etl::span<const uint8_t> data) override;
 
     private:
         etl::string_view deviceName;
         unsigned readErrors = 0;
         Terminal terminal;
-        Device dev;
+        sys::dev::Device dev = kernel::ipc::NULL_OID;
     };
 
-    template<size_t STACK, size_t MESSAGE_QUEUE, size_t
-    class PortStatic
+    template<size_t STACK, size_t MESSAGE_QUEUE, size_t PROGRAMS>
+    class PortStatic : public Port
+    {
+    public:
+        PortStatic(etl::string_view name, etl::string_view deviceName, Priority priority = 0)
+            : Port(name, etl::span<uint32_t>(stackStorage, STACK), queueStorage, programStorage, deviceName, priority)
+        {
+        }
+
+    private:
+        alignas(16) uint32_t stackStorage[STACK];
+        kernel::ipc::Port::MessageQueue<MESSAGE_QUEUE> queueStorage;
+        Terminal::ProgramStorage<PROGRAMS> programStorage;
+    };
 }

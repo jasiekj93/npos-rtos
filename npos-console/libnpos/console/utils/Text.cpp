@@ -293,6 +293,30 @@ namespace npos::console::utils::text
         case Status::LOCKED: return "locked";
         case Status::END_OF_DIRECTORY: return "end of directory";
         case Status::NOT_EMPTY: return "not empty";
+        case Status::MESSAGE_NOT_SUPPORTED: return "not supported";
+        case Status::RECIPIENT_NOT_FOUND: return "filesystem not available";
+        default: return "unknown error";
+        }
+    }
+
+    const char* describe(sys::dev::Status status)
+    {
+        using Status = sys::dev::Status;
+
+        switch(status)
+        {
+        case Status::SUCCESS: return "success";
+        case Status::INIT_FAILURE: return "cannot initialize the device";
+        case Status::INVALID_OPERATION: return "invalid operation";
+        case Status::INVALID_PARAMETER: return "invalid parameter";
+        case Status::LOCKED: return "device is used by another program";
+        case Status::NOT_INITIALIZED: return "device not initialized";
+        case Status::DEVICE_ERROR: return "device failure";
+        case Status::BUSY: return "device busy";
+        case Status::ALREADY_OPENED: return "device already opened";
+        case Status::NO_DEVICE: return "no such device";
+        case Status::SYSTEM_ERROR: return "system error";
+        case Status::NOT_SUPPORTED: return "not supported";
         default: return "unknown error";
         }
     }
@@ -315,6 +339,15 @@ namespace npos::console::utils::text
         etl::string_stream stream(out);
 
         stream << "{" << static_cast<int>(oid.port) << ":" << static_cast<int>(oid.object) << "}";
+        return out;
+    }
+
+    etl::string<7> printPort(kernel::ipc::PortId port)
+    {
+        etl::string<7> out;
+        etl::string_stream stream(out);
+
+        stream << "{" << static_cast<int>(port) << "}";
         return out;
     }
 }

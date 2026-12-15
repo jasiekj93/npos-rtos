@@ -28,12 +28,10 @@ $(wildcard libnpos/console/utils/*.cpp) \
 # asm_sources := \
 
 # Includes
-# npos/ only provides libnpos/Version.hpp, -isystem keeps it behind the other include paths
 cxx_includes := \
 -I. \
 -I$(project_dir)/npos-kernel \
 -I$(project_dir)/npos-sys \
--isystem $(project_dir)/npos \
 
 # Defines
 cxx_defs := \
@@ -46,16 +44,21 @@ cxx_defs := \
 #	write 'libFoo'
 export external_library_include_path = \
 etl/include \
+littlefs/littlefs \
 
 # 	for testing purpose - use only PC 32-bit version
 export external_library_flags = \
+-lnpos-driver \
+-lnpos-littlefs \
 -lnpos-sys \
 -lnpos-kernel \
+-llittlefs \
 
 # 	for testing purposes - use only PC 32-bit version
 #	e.g. if link flag is '-L$(external_dir)/libFoo/lib'
 #	write 'libFoo/lib'
 export external_library_paths = \
+littlefs/lib/Pc32/$(BUILD) \
 
 # Install configuration
 installed_include_files = \

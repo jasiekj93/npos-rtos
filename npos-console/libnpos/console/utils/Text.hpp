@@ -12,6 +12,7 @@
 #include <etl/string_view.h>
 
 #include <libnpos/sys/fs/Status.hpp>
+#include <libnpos/sys/dev/Status.hpp>
 #include <libnpos/kernel/ipc/Oid.hpp>
 #include <libnpos/sys/log/Log.hpp>
 
@@ -64,6 +65,10 @@ namespace npos::console::utils::text
     bool parseDateTime(etl::string_view text, DateTime& result);
 
     const char* describe(sys::fs::Status status);
+    const char* describe(sys::dev::Status status);
     etl::string_view syslogLevel(sys::log::Level level);
     etl::string<10> printOid(kernel::ipc::Oid oid);
+
+    // "{3}", how a log sender without a registered name is shown.
+    etl::string<7> printPort(kernel::ipc::PortId port);
 }

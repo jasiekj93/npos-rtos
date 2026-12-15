@@ -55,6 +55,9 @@ namespace npos::sys::lookup
          */
         const Entry* findPath(etl::string_view path) const;
 
+        // The first name the port registered: a device name before a mount path. Null when it registered none.
+        const Entry* findName(kernel::ipc::PortId port) const;
+
         // How many characters of a path the mount path takes: its length, 0 for the root "/".
         static size_t getConsumedLength(const Entry& mountPath);
 

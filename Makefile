@@ -46,6 +46,7 @@ npos-sys \
 npos-littlefs \
 npos-driver \
 npos-driver-emulator \
+npos-console \
 
 # optimalization flags
 # export debug_optimalization := 
@@ -61,5 +62,6 @@ npos-sys: npos-kernel
 npos-littlefs: npos-kernel npos-sys
 npos-driver: npos-kernel npos-sys
 npos-driver-emulator: npos-kernel npos-sys npos-driver
+npos-console: npos-kernel npos-sys npos-littlefs npos-driver npos-driver-emulator
 
 # Custom targets

@@ -3,6 +3,8 @@
 #include <libnpos/kernel/ipc/SystemBus.hpp>
 #include <libnpos/sys/lookup/msg/Register.hpp>
 #include <libnpos/sys/lookup/msg/Find.hpp>
+#include <libnpos/sys/lookup/msg/FindName.hpp>
+#include <libnpos/sys/Path.hpp>
 
 namespace npos::sys::lookup::api
 {
@@ -56,6 +58,25 @@ namespace npos::sys::lookup::api
 
         if(status == msg::SUCCESS)
             oid = message.getFound();
+
+        return status;
+    }
+
+    msg::Status findName(kernel::ipc::PortId port, etl::istring& name)
+    {
+        char buffer[MAX_PATH_LENGTH];
+        msg::FindName message(port, etl::span<char>(buffer, sizeof(buffer)));
+        auto status = call(message);
+
+        if(status == msg::SUCCESS)
+        {
+            auto found = message.getName();
+
+            if(found.size() > name.max_size())
+                return msg::NO_MEMORY;
+
+            name.assign(found.data(), found.size());
+        }
 
         return status;
     }

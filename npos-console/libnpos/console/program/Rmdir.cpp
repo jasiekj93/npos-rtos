@@ -6,52 +6,35 @@
 
 #include "Rmdir.hpp"
 
+#include <libnpos/console/utils/Text.hpp>
+#include <libnpos/sys/fs/Api.hpp>
+
 using namespace npos;
 using namespace npos::console::program;
 
-Rmdir::Rmdir(Api& api)
-    : Program(api, "rmdir", "rmdir <path> - remove an empty directory")
+Rmdir::Rmdir()
+    : Program("rmdir", "rmdir <path> - remove an empty directory")
 {
 }
 
-void Rmdir::start(Host& terminal, etl::string_view args)
+int Rmdir::start(etl::string_view args)
 {
-    host = &terminal;
+    if(not host)
+        return 1;
 
     auto rest = args;
     auto name = utils::text::token(rest);
 
     if(name.empty() or not utils::text::trim(rest).empty())
-    {
-        host->print("usage: rmdir <path>\r\n");
-        return host->exit(*this, 1);
-    }
+        return usage("rmdir <path>");
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("rmdir: path too long\r\n");
-        return host->exit(*this, 1);
-    }
+    sys::Path path;
 
-    waiting = true;
-    sys::fs::api::dir::remove(*this, etl::string_view(path.c_str(), path.size()));
-}
+    if(not resolve(name, path))
+        return 1;
 
-void Rmdir::handleResponse(kernel::ipc::Message& message)
-{
-    if(not waiting or message.type != sys::fs::msg::Type::DIR_REMOVE)
-        return;
+    auto location = etl::string_view(path.c_str(), path.size());
+    auto status = sys::fs::dir::remove(location);
 
-    waiting = false;
-    auto status = static_cast<sys::fs::msg::dir::Remove&>(message).getStatus();
-
-    if(status == sys::fs::msg::Status::SUCCESS)
-        return host->exit(*this, 0);
-
-    host->print("rmdir: ");
-    host->print(etl::string_view(path.c_str(), path.size()));
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
-    host->exit(*this, 1);
+    return (status == sys::fs::Status::SUCCESS) ? 0 : report(status, location);
 }

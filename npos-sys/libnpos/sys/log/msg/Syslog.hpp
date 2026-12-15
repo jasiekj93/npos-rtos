@@ -16,6 +16,7 @@ namespace npos::sys::log::msg
     struct Syslog : public kernel::ipc::Message
     {
         Syslog(Level level, etl::string_view message, bool overflow)
+            : kernel::ipc::Message{}
         {
             this->type = msg::Type::SYSLOG;
             this->input.link.attributes.value = level;

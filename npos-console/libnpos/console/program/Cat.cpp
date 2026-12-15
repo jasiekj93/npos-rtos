@@ -19,30 +19,22 @@ int Cat::start(etl::string_view args)
     auto name = utils::text::token(rest);
 
     if(name.empty())
-    {
-        host->print("usage: cat <file>\r\n");
-        return 1;
-    }
+        return usage("cat <file>");
 
     sys::Path path;
 
-    if(not utils::text::resolve(host->getWorkingDirectory(), name, path))
-    {
-        host->print("cat: path too long\r\n");
+    if(not resolve(name, path))
         return 1;
-    }
 
+    auto location = etl::string_view(path.c_str(), path.size());
     sys::fs::File file;
-    auto status = sys::fs::file::open(file, etl::string_view(path.c_str(), path.size()), sys::fs::Flag::READ_ONLY);
+    auto status = sys::fs::file::open(file, location, sys::fs::READ_ONLY);
 
     if(status != sys::fs::Status::SUCCESS)
-    {
-        report(status, path);
-        return 1;
-    }
+        return report(status, location);
 
+    int exitCode = 0;
     uint8_t buffer[64];
-
     size_t bytesRead = 0;
 
     while(true)
@@ -51,7 +43,7 @@ int Cat::start(etl::string_view args)
 
         if(status != sys::fs::Status::SUCCESS)
         {
-            report(status, path);
+            exitCode = report(status, location);
             break;
         }
 
@@ -64,18 +56,7 @@ int Cat::start(etl::string_view args)
     status = sys::fs::file::close(file);
 
     if(status != sys::fs::Status::SUCCESS)
-    {
-        report(status, path);
-    }
-}
+        exitCode = report(status, location);
 
-int Cat::report(sys::fs::Status status, etl::string_view path)
-{
-    host->print("cat: ");
-    host->print(path);
-    host->print(": ");
-    host->print(utils::text::describe(status));
-    host->print("\r\n");
-
-    return 1;
+    return exitCode;
 }

@@ -21,22 +21,133 @@ bool Terminal::addProgram(Program& program)
     return true;
 }
 
-void Terminal::process(etl::span<const uint8_t> input)
+void Terminal::start()
 {
-    for(auto& byte : input)
-        onByte(byte);
+    Lock lock(mutex);
+
+    if(not lock.owns())
+        return;
+
+    if(customGreetings.has_value())
+    {
+        emit(customGreetings.value());
+        emit("\r\n");
+    }
+
+    prompt();
+    flush();
 }
 
-void Terminal::print(etl::string_view output)
+void Terminal::process(etl::span<const uint8_t> input)
 {
-    for(auto c : output)
+    Lock lock(mutex);
+
+    if(not lock.owns())
+        return;
+
+    for(auto byte : input)
+        onByte(byte);
+
+    flush();
+}
+
+bool Terminal::log(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow)
+{
+    Lock lock(mutex);
+
+    if(not lock.owns())
+        return false;
+
+    if(level < logLevel)
+        return true;
+
+    // All or nothing: a log that does not fit is taken back, a half of a line would be worse than none.
+    auto size = pending.size();
+    auto last = lastOutput;
+    flushAllowed = false;
+    overflowed = false;
+
+    if(promptShown)
+        emit("\r\x1b[K");
+
+    if(droppedLogs > 0)
     {
-        bool expand = (c == '\n' and lastOutput != '\r');
+        etl::string<40> notice("[");
+        utils::text::appendNumber(notice, static_cast<uint32_t>(droppedLogs));
+        notice.append(" logs lost]\r\n");
+        emit(etl::string_view(notice.c_str(), notice.size()));
+    }
 
-        if(pending.full())
+    emit("[");
+    emit(source);
+    emit(" ");
+    emit(utils::text::syslogLevel(level));
+
+    if(overflow)
+        emit("!!!");
+
+    emit("] ");
+    emit(message);
+    emit("\r\n");
+
+    if(promptShown)
+        redraw();
+
+    flushAllowed = true;
+
+    if(overflowed)
+    {
+        pending.resize(size);
+        lastOutput = last;
+        overflowed = false;
+        droppedLogs++;
+    }
+    else
+        droppedLogs = 0;
+
+    return true;
+}
+
+void Terminal::print(etl::string_view text)
+{
+    emit(text);
+}
+
+etl::string_view Terminal::getWorkingDirectory() const
+{
+    return etl::string_view(cwd.c_str(), cwd.size());
+}
+
+bool Terminal::setWorkingDirectory(etl::string_view path)
+{
+    if(path.size() > cwd.max_size())
+        return false;
+
+    cwd.assign(path.data(), path.size());
+    return true;
+}
+
+void Terminal::emit(etl::string_view text)
+{
+    for(auto c : text)
+    {
+        if(overflowed)
+            return;
+
+        size_t needed = (c == '\n' and lastOutput != '\r') ? 2 : 1;
+
+        if(pending.available() < needed)
+        {
+            if(not flushAllowed)
+            {
+                overflowed = true;
+                return;
+            }
+
             flush();
+        }
 
-        if(expand)
+        if(needed == 2)
             pending.push_back('\r');
 
         pending.push_back(static_cast<uint8_t>(c));
@@ -99,6 +210,8 @@ void Terminal::onByte(uint8_t c)
     case 0x05: moveTo(line.size()); break;
     case 0x15: replaceLine(etl::string_view()); break;
     case 0x03:
+        escape = Escape::NONE;
+        historyIndex = -1;
         print("^C\r\n");
         prompt();
         break;
@@ -288,7 +401,13 @@ void Terminal::execute()
     {
         if(program->getName() == command)
         {
-            return (void)program->start(rest);
+            program->start(rest);
+
+            // The program may leave the cursor in the middle of a line.
+            if(lastOutput != '\n')
+                print("\r\n");
+
+            return prompt();
         }
     }
 
@@ -331,9 +450,9 @@ void Terminal::printPrompt()
 
 void Terminal::flush()
 {
-    if(not pending.empty())
-    {
-        output.write(pending);
-        pending.clear();
-    }
+    if(pending.empty())
+        return;
+
+    output.write(etl::span<const uint8_t>(pending.data(), pending.size()));
+    pending.clear();
 }
