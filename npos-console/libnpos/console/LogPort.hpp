@@ -34,6 +34,7 @@ namespace npos::console
         // How long to wait before the next try, when the terminal is busy.
         static constexpr kernel::Tick RETRY_TICKS = 1;
 
+        //Priority should be loweer than drivers and console::Port
         LogPort(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, Terminal&, Priority priority = 0);
 
         void process() override;

@@ -38,6 +38,7 @@ examples/message-passing \
 examples/filesystem \
 examples/blinking-led \
 examples/compute-hash \
+examples/cli \
 
 # Project libraries
 library_names = \
