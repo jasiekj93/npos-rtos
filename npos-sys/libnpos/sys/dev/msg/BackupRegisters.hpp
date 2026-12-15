@@ -28,7 +28,8 @@ namespace npos::sys::dev::msg
             this->type = msg::Type::BACKUP_REGISTERS;
             this->input.link.target = dev;
             this->input.readWrite.mode = operation;
-            this->input.readWrite.offset = reg;
+            // Not the offset: it overlaps the target of the link.
+            this->input.readWrite.length = reg;
             this->output.data = reinterpret_cast<uint8_t*>(&value);
             this->output.size = sizeof(Value);
         }
@@ -45,7 +46,7 @@ namespace npos::sys::dev::msg
 
         inline Register getRegister() const
         {
-            return static_cast<Register>(this->input.readWrite.offset);
+            return static_cast<Register>(this->input.readWrite.length);
         }
 
         inline dev::Status getStatus() const

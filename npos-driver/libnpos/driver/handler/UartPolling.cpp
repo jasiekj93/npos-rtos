@@ -44,3 +44,13 @@ void UartPolling::write(sys::dev::msg::Transciever& request)
 
     request.setStatus(status).setOutputLength(result ? request.getInputLength() : 0);
 }
+
+bool UartPolling::initialize()
+{
+    return uart.init();
+}
+
+void UartPolling::deinitialize()
+{
+    uart.deinit();
+}

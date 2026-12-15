@@ -1,8 +1,10 @@
 * LogPort musi mieć niższy priorytet niż port konsoli i drivery
-* mutex na kernel lub sys
 * Log nie wyjdzie na UART, dopóki nie przyjdzie następny bajt. console::Port blokuje się w odczycie, a tylko on pisze do urządzenia (opisane w komentarzu w Port.hpp). 
 Rozwiązania to odczyt z limitem czasu albo osobny fiber do zapisu. 
-* mdlwr
 * brakujące api na fs np. stat
-* Serwisy i servicePort (przenieść handlery z drivera)
-* Opisz API (sys/mdlwr)
+
+# IN progress
+* console::port nie robi greetings 
+* mutex na kernel lub sys
+* heartbeat,
+* hashproc - on interrupt
