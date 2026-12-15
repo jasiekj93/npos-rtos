@@ -28,9 +28,7 @@ namespace npos::sys::dev::msg
         {
             this->type = msg::Type::HASH;
             this->input.link.target = dev;
-            this->input.readWrite.mode = operation;
-            this->input.readWrite.offset = 0;
-            this->input.readWrite.length = input.size();
+            this->input.link.attributes.mode = operation;
             this->input.data = input.data();
             this->input.size = input.size();
             this->output.data = output.data();
@@ -44,7 +42,7 @@ namespace npos::sys::dev::msg
 
         inline Operation getOperation() const
         {
-            return static_cast<Operation>(this->input.readWrite.mode);
+            return static_cast<Operation>(this->input.link.attributes.mode);
         }
 
         inline etl::span<const uint8_t> getInput() const
