@@ -11,6 +11,7 @@
 #include <libnpos/sys/fs/msg/dir/Read.hpp>
 #include <libnpos/sys/fs/msg/dir/Make.hpp>
 #include <libnpos/sys/fs/msg/dir/Remove.hpp>
+#include <libnpos/sys/fs/msg/Rename.hpp>
 #include <libnpos/sys/lookup/Api.hpp>
 #include <libnpos/sys/lookup/Lookup.hpp>
 #include <libnpos/kernel/ipc/SystemBus.hpp>
@@ -43,6 +44,7 @@ namespace
         size_t requests = 0;
         ipc::Message::Type lastType = 0;
         etl::string<32> lastPath;
+        etl::string<32> lastNewPath;
         fs::Flags lastFlags = fs::READ_ONLY;
         ipc::Oid lastTarget = ipc::NULL_OID;
         etl::string<16> lastData;
@@ -80,6 +82,13 @@ namespace
                     or message->type == fs::msg::DIR_REMOVE)
                 {
                     notes.lastPath.assign(reinterpret_cast<const char*>(message->input.data), message->input.size);
+                }
+
+                if(message->type == fs::msg::RENAME)
+                {
+                    auto& request = static_cast<fs::msg::Rename&>(*message);
+                    notes.lastPath.assign(request.getOldPath().data(), request.getOldPath().size());
+                    notes.lastNewPath.assign(request.getNewPath().data(), request.getNewPath().size());
                 }
 
                 notes.lastTarget = message->input.link.target;
@@ -408,4 +417,88 @@ TEST(FsApi, MakesAndRemovesADirectoryInTheFilesystemOfThePath)
     CHECK_EQUAL(2, notes.requests);
     CHECK_EQUAL(fs::msg::DIR_REMOVE, notes.lastType);
     STRCMP_EQUAL("/ram/dir", notes.lastPath.c_str());
+}
+
+TEST(FsApi, RenameSendsBothPathsToTheFilesystemThatCoversThem)
+{
+    runScenario([] { results.status = fs::rename("/ram/a.txt", "/ram/dir/b.txt"); });
+
+    CHECK_EQUAL(fs::SUCCESS, results.status);
+    CHECK_EQUAL(1, notes.requests);
+    CHECK_EQUAL(fs::msg::RENAME, notes.lastType);
+    STRCMP_EQUAL("/ram/a.txt", notes.lastPath.c_str());
+    STRCMP_EQUAL("/ram/dir/b.txt", notes.lastNewPath.c_str());
+}
+
+TEST(FsApi, RenameInTheRootFilesystemGoesToIt)
+{
+    runScenario([] { results.status = fs::rename("/a", "/b"); });
+
+    CHECK_EQUAL(fs::SUCCESS, results.status);
+    STRCMP_EQUAL("/a", notes.lastPath.c_str());
+    STRCMP_EQUAL("/b", notes.lastNewPath.c_str());
+}
+
+TEST(FsApi, RenameBetweenTwoFilesystemsIsRefusedWithoutSending)
+{
+    runScenario([]
+    {
+        results.status = fs::rename("/ram/a", "/b");
+        results.second = fs::rename("/b", "/ram/a");
+    });
+
+    CHECK_EQUAL(fs::CROSS_FILESYSTEM, results.status);
+    CHECK_EQUAL(fs::CROSS_FILESYSTEM, results.second);
+    CHECK_EQUAL(0, notes.requests);
+}
+
+TEST(FsApi, RenameReturnsTheStatusOfTheFilesystem)
+{
+    answer = fs::ENTRY_EXISTS;
+
+    runScenario([] { results.status = fs::rename("/ram/a", "/ram/b"); });
+
+    CHECK_EQUAL(fs::ENTRY_EXISTS, results.status);
+}
+
+TEST(FsApi, RenameReturnsNoEntryWhenNoFilesystemCoversAPath)
+{
+    runScenario([] { results.status = fs::rename("/ram/a", "relative"); });
+
+    CHECK_EQUAL(fs::NO_ENTRY, results.status);
+    CHECK_EQUAL(0, notes.requests);
+}
+
+TEST(FsApi, RenameRefusesPathsThatAreTooLong)
+{
+    runScenario([]
+    {
+        etl::string<MAX_PATH_LENGTH + 1> tooLong(MAX_PATH_LENGTH + 1, 'a');
+        tooLong[0] = '/';
+        results.status = fs::rename(etl::string_view(tooLong.c_str(), tooLong.size()), "/b");
+        results.second = fs::rename("/b", etl::string_view(tooLong.c_str(), tooLong.size()));
+    });
+
+    CHECK_EQUAL(fs::INVALID_PARAMETER, results.status);
+    CHECK_EQUAL(fs::INVALID_PARAMETER, results.second);
+    CHECK_EQUAL(0, notes.requests);
+}
+
+TEST(FsApi, RenameCanBeCalledOnlyFromAPort)
+{
+    FakeTickSource tickSource;
+    ipc::SystemBusStatic<1> bus;
+    bus.makeActive();
+
+    nps::FiberStatic<1024> fiber("plain", [](void*)
+    {
+        results.status = fs::rename("/a", "/b");
+        nps::Scheduler::stop();
+    }, nullptr, 1);
+
+    nps::SchedulerStatic<1> scheduler(tickSource);
+    scheduler.add(fiber);
+    scheduler.run();
+
+    CHECK_EQUAL(fs::SYSTEM_ERROR, results.status);
 }

@@ -22,5 +22,6 @@ namespace npos::sys::fs::msg
         DIR_READ,
         DIR_REMOVE,
         DIR_MAKE,
+        RENAME,
     };
 }

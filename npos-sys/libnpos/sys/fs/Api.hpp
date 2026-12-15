@@ -22,7 +22,7 @@ namespace npos::sys::fs
 
     namespace file
     {
-        Status open(File&, etl::string_view path, Flags);
+        Status open(File&, etl::string_view path, Flags, size_t* size = nullptr);
         Status close(File&);
         Status remove(etl::string_view path);
 
@@ -38,6 +38,14 @@ namespace npos::sys::fs
         Status read(Dir&, Info& entry);
         Status make(etl::string_view path);
         Status remove(etl::string_view path);
-         
     }
+
+    /**
+     * @brief Moves a file or a directory to another path. It does not replace what is under the new path
+     * (ENTRY_EXISTS), and a directory can't go into itself (INVALID_PARAMETER).
+     *
+     * @return CROSS_FILESYSTEM when the paths are in two filesystems: the caller has to copy then. NO_ENTRY also
+     * when no filesystem covers one of the paths. Both paths have to be absolute, not longer than MAX_PATH_LENGTH.
+     */
+    Status rename(etl::string_view oldPath, etl::string_view newPath);
 }

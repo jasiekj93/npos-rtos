@@ -118,6 +118,31 @@ TEST_GROUP(LittlefsPort)
         fs::msg::dir::Remove request(path);
         return send(request);
     }
+
+    fs::Status rename(etl::string_view oldPath, etl::string_view newPath)
+    {
+        etl::string<2 * sys::MAX_PATH_LENGTH> paths;
+        paths.append(oldPath.data(), oldPath.size());
+        paths.append(newPath.data(), newPath.size());
+
+        fs::msg::Rename request(etl::string_view(paths.c_str(), paths.size()), oldPath.size());
+        return send(request);
+    }
+
+    // The text of a file, to see where a rename moved it.
+    etl::string<32> contentOf(const char* path)
+    {
+        fs::File file;
+        uint8_t buffer[32] = {};
+        size_t bytesRead = 0;
+
+        if(open(path, fs::READ_ONLY, file) != fs::SUCCESS)
+            return etl::string<32>("<missing>");
+
+        read(file, buffer, sizeof(buffer), bytesRead);
+        close(file);
+        return etl::string<32>(reinterpret_cast<const char*>(buffer), bytesRead);
+    }
 };
 
 TEST(LittlefsPort, FormatsAnEmptyFlashOnMount)
@@ -581,4 +606,117 @@ TEST(LittlefsPort, FilesAndDirectoriesHaveSeparateSlots)
     CHECK_EQUAL(fs::SUCCESS, open("/ram/a.txt", fs::READ_WRITE | fs::CREATE, file));
     CHECK_EQUAL(fs::SUCCESS, open("/ram/b.txt", fs::READ_WRITE | fs::CREATE, file));
     CHECK_EQUAL(fs::SUCCESS, openDir("/ram", dir));
+}
+
+TEST(LittlefsPort, RenamesAFileAndKeepsItsContent)
+{
+    port.mount();
+    create("/ram/a.txt", "content");
+
+    CHECK_EQUAL(fs::SUCCESS, rename("/ram/a.txt", "/ram/b.txt"));
+
+    STRCMP_EQUAL("content", contentOf("/ram/b.txt").c_str());
+    STRCMP_EQUAL("<missing>", contentOf("/ram/a.txt").c_str());
+}
+
+TEST(LittlefsPort, RenamesAFileIntoAnotherDirectory)
+{
+    port.mount();
+    makeDir("/ram/dir");
+    create("/ram/a.txt", "x");
+
+    CHECK_EQUAL(fs::SUCCESS, rename("/ram/a.txt", "/ram/dir/a.txt"));
+
+    STRCMP_EQUAL("x", contentOf("/ram/dir/a.txt").c_str());
+}
+
+TEST(LittlefsPort, RenamesADirectoryWithWhatIsInIt)
+{
+    port.mount();
+    makeDir("/ram/dir");
+    create("/ram/dir/a.txt", "inside");
+
+    CHECK_EQUAL(fs::SUCCESS, rename("/ram/dir", "/ram/moved"));
+
+    STRCMP_EQUAL("inside", contentOf("/ram/moved/a.txt").c_str());
+    fs::Dir dir;
+    CHECK_EQUAL(fs::NO_ENTRY, openDir("/ram/dir", dir));
+}
+
+TEST(LittlefsPort, RenameDoesNotReplaceAnExistingEntry)
+{
+    port.mount();
+    create("/ram/a.txt", "one");
+    create("/ram/b.txt", "two");
+    makeDir("/ram/dir");
+
+    CHECK_EQUAL(fs::ENTRY_EXISTS, rename("/ram/a.txt", "/ram/b.txt"));
+    CHECK_EQUAL(fs::ENTRY_EXISTS, rename("/ram/a.txt", "/ram/dir"));
+
+    STRCMP_EQUAL("one", contentOf("/ram/a.txt").c_str());
+    STRCMP_EQUAL("two", contentOf("/ram/b.txt").c_str());
+}
+
+TEST(LittlefsPort, RenameOfAPathToItselfIsAnErrorAndLeavesTheFile)
+{
+    port.mount();
+    create("/ram/a.txt", "one");
+
+    CHECK_EQUAL(fs::ENTRY_EXISTS, rename("/ram/a.txt", "/ram/a.txt"));
+
+    STRCMP_EQUAL("one", contentOf("/ram/a.txt").c_str());
+}
+
+TEST(LittlefsPort, RenameOfAMissingEntryIsNoEntry)
+{
+    port.mount();
+
+    CHECK_EQUAL(fs::NO_ENTRY, rename("/ram/missing", "/ram/b"));
+}
+
+TEST(LittlefsPort, RenameIntoADirectoryThatDoesNotExistIsNoEntry)
+{
+    port.mount();
+    create("/ram/a.txt", "x");
+
+    CHECK_EQUAL(fs::NO_ENTRY, rename("/ram/a.txt", "/ram/nope/a.txt"));
+    STRCMP_EQUAL("x", contentOf("/ram/a.txt").c_str());
+}
+
+TEST(LittlefsPort, RenameCannotMoveADirectoryIntoItself)
+{
+    port.mount();
+    makeDir("/ram/dir");
+
+    CHECK_EQUAL(fs::INVALID_PARAMETER, rename("/ram/dir", "/ram/dir/sub"));
+    // "/ram/dir2" only starts like "/ram/dir", it is not inside of it.
+    CHECK_EQUAL(fs::SUCCESS, rename("/ram/dir", "/ram/dir2"));
+}
+
+TEST(LittlefsPort, RenameRefusesTheRoot)
+{
+    FilesystemPort root{"root", flash, nullptr, "/", 1};
+    root.setId(PORT);
+    root.mount();
+
+    fs::msg::Rename request("//x", 1);
+    request.sender = CLIENT;
+    root.handle(request);
+
+    CHECK_EQUAL(fs::INVALID_PARAMETER, request.getStatus());
+}
+
+TEST(LittlefsPort, RenameRefusesPathsOutsideTheMountPath)
+{
+    port.mount();
+    create("/ram/a.txt", "x");
+
+    CHECK_EQUAL(fs::NO_ENTRY, rename("/ram/a.txt", "/etc/a.txt"));
+    CHECK_EQUAL(fs::NO_ENTRY, rename("/etc/a.txt", "/ram/a.txt"));
+    CHECK_EQUAL(fs::NO_ENTRY, rename("/ram/a.txt", "/ramdisk/a.txt"));
+}
+
+TEST(LittlefsPort, RenameBeforeMountingIsAnIoError)
+{
+    CHECK_EQUAL(fs::IO_ERROR, rename("/ram/a", "/ram/b"));
 }

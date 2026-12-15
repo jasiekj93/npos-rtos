@@ -14,12 +14,13 @@
 #include <libnpos/sys/fs/msg/dir/Open.hpp>
 #include <libnpos/sys/fs/msg/dir/Read.hpp>
 #include <libnpos/sys/fs/msg/dir/Remove.hpp>
+#include <libnpos/sys/fs/msg/Rename.hpp>
 
 namespace npos::sys::fs
 {
     namespace file
     {
-        Status open(File& file, etl::string_view path, Flags flags)
+        Status open(File& file, etl::string_view path, Flags flags, size_t* size)
         {
             auto* port = kernel::ipc::SystemBus::getCurrentPort();
 
@@ -36,7 +37,12 @@ namespace npos::sys::fs
             auto status = message.getStatus();
 
             if(status == Status::SUCCESS)
+            {
                 file = message.getFile();
+
+                if(size != nullptr)
+                    *size = message.getSize();
+            }
 
             return status;
         }
@@ -193,5 +199,38 @@ namespace npos::sys::fs
 
             return message.getStatus();
         }
+    }
+
+    Status rename(etl::string_view oldPath, etl::string_view newPath)
+    {
+        auto* port = kernel::ipc::SystemBus::getCurrentPort();
+
+        if(port == nullptr)
+            return Status::SYSTEM_ERROR;
+
+        if(oldPath.size() > MAX_PATH_LENGTH or newPath.size() > MAX_PATH_LENGTH)
+            return Status::INVALID_PARAMETER;
+
+        kernel::ipc::Oid oldFilesystem = kernel::ipc::NULL_OID;
+        kernel::ipc::Oid newFilesystem = kernel::ipc::NULL_OID;
+
+        if(lookup::api::findPath(oldPath, oldFilesystem) != lookup::msg::SUCCESS
+            or lookup::api::findPath(newPath, newFilesystem) != lookup::msg::SUCCESS)
+        {
+            return Status::NO_ENTRY;
+        }
+
+        if(oldFilesystem.port != newFilesystem.port)
+            return Status::CROSS_FILESYSTEM;
+
+        // The message carries one pointer, so the paths go one after the other.
+        etl::string<2 * MAX_PATH_LENGTH> paths;
+        paths.append(oldPath.data(), oldPath.size());
+        paths.append(newPath.data(), newPath.size());
+
+        msg::Rename message(etl::string_view(paths.c_str(), paths.size()), oldPath.size());
+        port->send(message, oldFilesystem.port);
+
+        return message.getStatus();
     }
 }

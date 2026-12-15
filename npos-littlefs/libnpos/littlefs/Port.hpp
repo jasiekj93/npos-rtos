@@ -27,6 +27,7 @@
 #include <libnpos/sys/fs/msg/dir/Read.hpp>
 #include <libnpos/sys/fs/msg/dir/Make.hpp>
 #include <libnpos/sys/fs/msg/dir/Remove.hpp>
+#include <libnpos/sys/fs/msg/Rename.hpp>
 #include <libnpos/littlefs/hal/Flash.hpp>
 #include <libnpos/littlefs/hal/ICache.hpp>
 
@@ -83,6 +84,9 @@ namespace npos::littlefs
         void onDirRead(sys::fs::msg::dir::Read&);
         void onDirMake(sys::fs::msg::dir::Make&);
         void onDirRemove(sys::fs::msg::dir::Remove&);
+
+        // Does not replace an existing entry (littlefs would), and does not move a directory into itself.
+        void onRename(sys::fs::msg::Rename&);
 
         bool checkFileOid(sys::fs::File, kernel::ipc::Message&);
         bool checkDirOid(sys::fs::Dir, kernel::ipc::Message&);

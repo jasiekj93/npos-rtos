@@ -154,6 +154,7 @@ TEST(Text, DescribeNamesFilesystemStatuses)
     STRCMP_EQUAL("not a directory", text::describe(Status::NOT_A_DIRECTORY));
     STRCMP_EQUAL("end of directory", text::describe(Status::END_OF_DIRECTORY));
     STRCMP_EQUAL("not empty", text::describe(Status::NOT_EMPTY));
+    STRCMP_EQUAL("different filesystems", text::describe(Status::CROSS_FILESYSTEM));
     STRCMP_EQUAL("filesystem not available", text::describe(Status::RECIPIENT_NOT_FOUND));
 }
 
@@ -161,7 +162,7 @@ TEST(Text, DescribeCoversEveryFilesystemStatus)
 {
     using npos::sys::fs::Status;
 
-    for(int status = Status::SUCCESS; status <= Status::NOT_EMPTY; status++)
+    for(int status = Status::SUCCESS; status <= Status::CROSS_FILESYSTEM; status++)
         CHECK_TRUE(std::strcmp("unknown error", text::describe(static_cast<Status>(status))) != 0);
 }
 

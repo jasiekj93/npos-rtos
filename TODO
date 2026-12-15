@@ -5,3 +5,4 @@ Rozwiązania to odczyt z limitem czasu albo osobny fiber do zapisu.
 * mdlwr
 * brakujące api na fs np. stat
 * Serwisy i servicePort (przenieść handlery z drivera)
+* Opisz API (sys/mdlwr)

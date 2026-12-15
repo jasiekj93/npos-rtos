@@ -172,6 +172,8 @@ void Port::handle(ipc::Message& message)
             return onDirMake(static_cast<sys::fs::msg::dir::Make&>(message));
         case sys::fs::msg::DIR_REMOVE:
             return onDirRemove(static_cast<sys::fs::msg::dir::Remove&>(message));
+        case sys::fs::msg::RENAME:
+            return onRename(static_cast<sys::fs::msg::Rename&>(message));
         default:
             message.output.status = ipc::Message::MESSAGE_NOT_SUPPORTED;
             break;
@@ -381,6 +383,46 @@ void Port::onDirMake(sys::fs::msg::dir::Make& request)
 void Port::onDirRemove(sys::fs::msg::dir::Remove& request)
 {
     request.setStatus(remove(request.getPath(), LFS_TYPE_DIR));
+}
+
+void Port::onRename(sys::fs::msg::Rename& request)
+{
+    sys::Path oldPath;
+    sys::Path newPath;
+    auto status = toLocalPath(request.getOldPath(), oldPath);
+
+    if(status == sys::fs::SUCCESS)
+        status = toLocalPath(request.getNewPath(), newPath);
+
+    if(status != sys::fs::SUCCESS)
+        return void(request.setStatus(status));
+
+    auto oldView = etl::string_view(oldPath.c_str(), oldPath.size());
+    auto newView = etl::string_view(newPath.c_str(), newPath.size());
+
+    // The root can't be moved, and nothing can be moved into itself: "/a" to "/a/b".
+    if(oldView == "/" or (newView.size() > oldView.size() and newView.compare(0, oldView.size(), oldView) == 0
+        and newView[oldView.size()] == '/'))
+    {
+        return void(request.setStatus(sys::fs::INVALID_PARAMETER));
+    }
+
+    lfs_info info;
+    auto result = lfs_stat(&filesystem, oldPath.c_str(), &info);
+
+    if(result != LFS_ERR_OK)
+        return void(request.setStatus(fromLfs(result)));
+
+    // lfs_rename replaces what is there, here an entry that exists is an error. It is also the case of a path moved to itself.
+    result = lfs_stat(&filesystem, newPath.c_str(), &info);
+
+    if(result == LFS_ERR_OK)
+        return void(request.setStatus(sys::fs::ENTRY_EXISTS));
+
+    if(result != LFS_ERR_NOENT)
+        return void(request.setStatus(fromLfs(result)));
+
+    request.setStatus(fromLfs(lfs_rename(&filesystem, oldPath.c_str(), newPath.c_str())));
 }
 
 bool Port::checkFileOid(sys::fs::File oid, kernel::ipc::Message& request)

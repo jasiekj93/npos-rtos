@@ -24,6 +24,7 @@ namespace npos::sys::fs
         LOCKED,
         END_OF_DIRECTORY,
         NOT_EMPTY,
+        CROSS_FILESYSTEM,
 
         // Set by the kernel, not by a filesystem: the port to send to does not exist, or does not know the request.
         MESSAGE_NOT_SUPPORTED = kernel::ipc::Message::MESSAGE_NOT_SUPPORTED,

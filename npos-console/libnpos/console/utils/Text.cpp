@@ -293,6 +293,7 @@ namespace npos::console::utils::text
         case Status::LOCKED: return "locked";
         case Status::END_OF_DIRECTORY: return "end of directory";
         case Status::NOT_EMPTY: return "not empty";
+        case Status::CROSS_FILESYSTEM: return "different filesystems";
         case Status::MESSAGE_NOT_SUPPORTED: return "not supported";
         case Status::RECIPIENT_NOT_FOUND: return "filesystem not available";
         default: return "unknown error";
