@@ -1,6 +1,5 @@
 #include "LogPort.hpp"
 
-#include <libnpos/kernel/nps/Scheduler.hpp>
 #include <libnpos/sys/log/Api.hpp>
 #include <libnpos/sys/log/msg/Syslog.hpp>
 #include <libnpos/sys/lookup/Api.hpp>
@@ -42,11 +41,8 @@ void LogPort::handle(kernel::ipc::Message& message)
     Source source;
     findSource(request.sender, source);
 
-    while(not terminal.log(request.getLevel(), etl::string_view(source.c_str(), source.size()),
-        request.getMessage(), request.getOverflow()))
-    {
-        kernel::nps::Scheduler::sleep(RETRY_TICKS);
-    }
+    terminal.log(request.getLevel(), etl::string_view(source.c_str(), source.size()),
+        request.getMessage(), request.getOverflow());
 
     message.output.status = 0;
 }

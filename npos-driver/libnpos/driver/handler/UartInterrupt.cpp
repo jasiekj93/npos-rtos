@@ -57,32 +57,14 @@ void UartInterrupt::deinitialize()
 
 void UartInterrupt::onInterrupt(Interrupt& interrupt, sys::dev::msg::Transciever& request)
 {
-    switch (interrupt.code)
-    {
-    case hal::UartInterrupt::Event::TRANSMIT_COMPLETE:
-    {
-        if(request.getOperation() != sys::dev::msg::Transciever::Operation::WRITE)
-            break;
+    auto operation = request.getOperation();
 
+    // An event of the other direction or an unknown one is an error, the request must not stay with the default
+    // (successful) status.
+    if(interrupt.code == hal::UartInterrupt::Event::TRANSMIT_COMPLETE and operation == sys::dev::msg::Transciever::Operation::WRITE)
         request.setStatus(sys::dev::Status::SUCCESS).setOutputLength(request.getInputLength());
-        break;
-    }
-
-    case hal::UartInterrupt::Event::RECEIVE_COMPLETE:
-    {
-        if(request.getOperation() != sys::dev::msg::Transciever::Operation::READ)
-            break;
-
+    else if(interrupt.code == hal::UartInterrupt::Event::RECEIVE_COMPLETE and operation == sys::dev::msg::Transciever::Operation::READ)
         request.setStatus(sys::dev::Status::SUCCESS).setOutputLength(interrupt.value);
-        break;
-    }
-    
-    case hal::UartInterrupt::Event::ERROR:
-    {
+    else
         request.setStatus(sys::dev::Status::DEVICE_ERROR).setOutputLength(0);
-        break;
-    }
-    default:
-        break;
-    }
 }

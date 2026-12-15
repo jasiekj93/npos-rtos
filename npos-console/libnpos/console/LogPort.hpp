@@ -31,16 +31,13 @@ namespace npos::console
     class LogPort : public kernel::ipc::Port
     {
     public:
-        // How long to wait before the next try, when the terminal is busy.
-        static constexpr kernel::Tick RETRY_TICKS = 1;
-
         //Priority should be loweer than drivers and console::Port
         LogPort(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt&, Terminal&, Priority priority = 0);
 
         void process() override;
 
-        // Prints one log. process() uses it, it is public so it can be tested without a scheduler
-        // (a busy terminal makes it wait, and only a scheduler can do that).
+        // Prints one log, waiting for the terminal when the console is using it. process() uses it, it is public so it
+        // can be tested without a scheduler (as long as the terminal is free).
         void handle(kernel::ipc::Message& message);
 
     protected:

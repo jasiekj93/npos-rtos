@@ -96,6 +96,33 @@ TEST(HashDriver, ReportsAnErrorOfTheHardware)
     CHECK_EQUAL(Status::DEVICE_ERROR, status);
 }
 
+TEST(HashDriver, AnEventThatDoesNotMatchTheOperationIsAnError)
+{
+    hash.overrideEvent = true;
+    Status compute = Status::SUCCESS, accumulate = Status::SUCCESS, unknown = Status::SUCCESS;
+    uint8_t digest[32] = {};
+    const uint8_t chunk[4] = {};
+
+    rig.run([&] {
+        Device device;
+        open(device, "/dev/hash");
+
+        hash.event = fake::Hash::INPUT_COMPLETE;
+        compute = hash::compute(device, {}, digest);
+
+        hash.event = fake::Hash::DIGEST_COMPLETE;
+        accumulate = hash::accumulate(device, chunk);
+
+        hash.event = static_cast<hal::Hash::Event>(0x7F);
+        unknown = hash::compute(device, {}, digest);
+    });
+
+    CHECK(rig.finished);
+    CHECK_EQUAL(Status::DEVICE_ERROR, compute);
+    CHECK_EQUAL(Status::DEVICE_ERROR, accumulate);
+    CHECK_EQUAL(Status::DEVICE_ERROR, unknown);
+}
+
 TEST(HashDriver, ReportsAHardwareThatDoesNotStart)
 {
     hash.startOk = false;
@@ -291,6 +318,24 @@ TEST(UartInterruptDriver, ReportsAnErrorOfTheHardware)
         status = transciever::read(device, 4, buffer, bytesRead);
     }, [&] {
         raise([&] { return uart.interrupts.fire(hal::UartInterrupt::ERROR); });
+    });
+
+    CHECK_EQUAL(Status::DEVICE_ERROR, status);
+    CHECK_EQUAL(0, bytesRead);
+}
+
+TEST(UartInterruptDriver, AnEventOfTheOtherDirectionIsAnError)
+{
+    Status status = Status::SUCCESS;
+    uint8_t buffer[4] = {};
+    size_t bytesRead = 99;
+
+    rig.runWithInterrupts([&] {
+        Device device;
+        open(device, "/dev/uart");
+        status = transciever::read(device, 4, buffer, bytesRead);
+    }, [&] {
+        raise([&] { return uart.interrupts.fire(hal::UartInterrupt::TRANSMIT_COMPLETE); });
     });
 
     CHECK_EQUAL(Status::DEVICE_ERROR, status);

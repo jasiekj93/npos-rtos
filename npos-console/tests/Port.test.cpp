@@ -149,6 +149,25 @@ TEST(ConsolePort, PrintsThePromptReadsTheTypedLineRunsTheCommandAndPrintsTheProm
     STRCMP_EQUAL("npos:/> pwd\r\n/\r\nnpos:/> ", uart.sent.c_str());
 }
 
+TEST(ConsolePort, PrintsTheGreetingsBeforeTheFirstPrompt)
+{
+    console::PortStatic<2048, 2, 4> port("console", "/dev/uart", 5);
+    port.setGreetings("Welcome");
+
+    run(port);
+
+    STRCMP_EQUAL("Welcome\r\nnpos:/> ", uart.sent.c_str());
+}
+
+TEST(ConsolePort, PrintsNoGreetingsByDefault)
+{
+    console::PortStatic<2048, 2, 4> port("console", "/dev/uart", 5);
+
+    run(port);
+
+    STRCMP_EQUAL("npos:/> ", uart.sent.c_str());
+}
+
 TEST(ConsolePort, HandlesTheBytesOfManyReads)
 {
     console::PortStatic<2048, 2, 4> port("console", "/dev/uart", 5);

@@ -46,25 +46,6 @@ namespace
         bool changeDirectoryResult = false;
     };
 
-    // Writes a log from inside of a write, that is when the owner of the terminal waits for the device.
-    class BusyProbe : public mock::RecordingOutput
-    {
-    public:
-        void write(etl::span<const uint8_t> data) override
-        {
-            RecordingOutput::write(data);
-
-            if(terminal != nullptr)
-            {
-                logResult = terminal->log(sys::log::Level::INFO, "probe", "busy", false);
-                terminal = nullptr;
-            }
-        }
-
-        Terminal* terminal = nullptr;
-        bool logResult = true;
-    };
-
     size_t count(etl::string_view text, etl::string_view needle)
     {
         size_t result = 0;
@@ -113,14 +94,6 @@ TEST(Terminal, StartPrintsThePrompt)
     terminal.start();
 
     STRCMP_EQUAL(PROMPT, output.text.c_str());
-}
-
-TEST(Terminal, StartPrintsTheGreetingsBeforeThePrompt)
-{
-    terminal.setCustomGreetings("Welcome");
-    terminal.start();
-
-    STRCMP_EQUAL("Welcome\r\nnpos:/> ", output.text.c_str());
 }
 
 TEST(Terminal, PromptCanBeCustomized)
@@ -338,7 +311,7 @@ TEST(Terminal, LogIsPrintedOverTheEditedLineAndTheLineComesBack)
     type("fake ab");
     output.take();
 
-    CHECK(terminal.log(sys::log::Level::INFO, "uart0", "hello", false));
+    terminal.log(sys::log::Level::INFO, "uart0", "hello", false);
     CHECK(output.text.empty());
 
     flush();
@@ -377,8 +350,8 @@ TEST(Terminal, LogsBelowTheLevelAreIgnored)
 {
     terminal.setLogLevel(sys::log::Level::WARNING);
 
-    CHECK(terminal.log(sys::log::Level::INFO, "a", "quiet", false));
-    CHECK(terminal.log(sys::log::Level::WARNING, "a", "loud", false));
+    terminal.log(sys::log::Level::INFO, "a", "quiet", false);
+    terminal.log(sys::log::Level::WARNING, "a", "loud", false);
     flush();
 
     STRCMP_EQUAL("[a warning] loud\r\n", output.text.c_str());
@@ -394,29 +367,13 @@ TEST(Terminal, LogDoesNotWriteToTheOutputItself)
     CHECK_EQUAL(writes, output.writes);
 }
 
-TEST(Terminal, LogHasToWaitWhileTheOwnerWritesToTheDevice)
-{
-    BusyProbe probe;
-    TerminalStatic<1> busy{probe};
-    probe.terminal = &busy;
-
-    busy.start();
-
-    CHECK(not probe.logResult);
-    CHECK(busy.log(sys::log::Level::INFO, "probe", "later", false));
-
-    busy.process(etl::span<const uint8_t>());
-    CHECK_EQUAL(0, count(probe.text.c_str(), "busy"));
-    CHECK_EQUAL(1, count(probe.text.c_str(), "[probe info] later"));
-}
-
 TEST(Terminal, LogsThatDoNotFitAreDroppedWholeAndTheNextOneTellsHowManyWereLost)
 {
     start();
     etl::string<100> message(100, 'X');
 
     for(int i = 0; i < 6; i++)
-        CHECK(terminal.log(sys::log::Level::INFO, "src", etl::string_view(message.c_str(), message.size()), false));
+        terminal.log(sys::log::Level::INFO, "src", etl::string_view(message.c_str(), message.size()), false);
 
     flush();
     size_t fitted = count(output.text.c_str(), etl::string_view(message.c_str(), message.size()));

@@ -23,16 +23,7 @@ bool Terminal::addProgram(Program& program)
 
 void Terminal::start()
 {
-    Lock lock(mutex);
-
-    if(not lock.owns())
-        return;
-
-    if(customGreetings.has_value())
-    {
-        emit(customGreetings.value());
-        emit("\r\n");
-    }
+    sys::Lock lock(mutex, sys::Lock::WAIT);
 
     prompt();
     flush();
@@ -40,10 +31,7 @@ void Terminal::start()
 
 void Terminal::process(etl::span<const uint8_t> input)
 {
-    Lock lock(mutex);
-
-    if(not lock.owns())
-        return;
+    sys::Lock lock(mutex, sys::Lock::WAIT);
 
     for(auto byte : input)
         onByte(byte);
@@ -51,15 +39,12 @@ void Terminal::process(etl::span<const uint8_t> input)
     flush();
 }
 
-bool Terminal::log(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow)
+void Terminal::log(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow)
 {
-    Lock lock(mutex);
-
-    if(not lock.owns())
-        return false;
+    sys::Lock lock(mutex, sys::Lock::WAIT);
 
     if(level < logLevel)
-        return true;
+        return;
 
     // All or nothing: a log that does not fit is taken back, a half of a line would be worse than none.
     auto size = pending.size();
@@ -104,8 +89,6 @@ bool Terminal::log(sys::log::Level level, etl::string_view source, etl::string_v
     }
     else
         droppedLogs = 0;
-
-    return true;
 }
 
 void Terminal::print(etl::string_view text)

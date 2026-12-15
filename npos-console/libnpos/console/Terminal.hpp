@@ -14,6 +14,7 @@
 #include <etl/optional.h>
 
 #include <libnpos/console/Program.hpp>
+#include <libnpos/sys/Mutex.hpp>
 #include <libnpos/sys/Path.hpp>
 #include <libnpos/sys/log/Log.hpp>
 
@@ -25,9 +26,9 @@ namespace npos::console
      *
      * Two fibers use it: the one that owns the Output (console::Port) calls start() and process(), and the log port calls
      * log(). Only the first one writes to the Output, the log port just puts the text in the buffer, which goes out
-     * with the next process(). The terminal has a mutex for the time the owner is inside of it (a program that waits
-     * for the filesystem or the Output that waits for the device give the control to the log port): log() fails then
-     * and has to be repeated.
+     * with the next process(). The terminal has a recursive mutex for the time the owner is inside of it (a program that
+     * waits for the filesystem or the Output that waits for the device give the control to the log port): log() waits
+     * for it. The Output must not call log() itself, it would write to the buffer that is being sent.
      */
     class Terminal : public Program::Host
     {
@@ -53,7 +54,7 @@ namespace npos::console
 
         bool addProgram(Program&);
 
-        // Prints the greetings and the first prompt. Only for the owner of the Output.
+        // Prints the first prompt. Only for the owner of the Output.
         void start();
 
         // Handles the typed bytes and sends what was printed to the Output. Only for the owner of the Output.
@@ -65,10 +66,10 @@ namespace npos::console
          * one that is printed tells how many were lost.
          *
          * @param source who sent the log: its name, or its port.
-         * @return false when the terminal is busy: the call has to be repeated later. True when the log was
-         * handled, also when it was dropped because of the level or the full buffer.
+         * Waits (in the scheduler) while the owner is inside of the terminal, so it can be called only from a fiber when
+         * the terminal may be in use.
          */
-        bool log(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow);
+        void log(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow);
 
         // The logs below this level are dropped.
         inline void setLogLevel(sys::log::Level level) { logLevel = level; }
@@ -76,7 +77,6 @@ namespace npos::console
 
         // The views have to outlive the terminal.
         inline void setCustomPrompt(etl::string_view prompt) { customPrompt = prompt; }
-        inline void setCustomGreetings(etl::string_view greetings) { customGreetings = greetings; }
 
         // Program::Host
         void print(etl::string_view text) override;
@@ -113,36 +113,9 @@ namespace npos::console
         void flush();
 
     private:
-        // The fibers give the control away only in the calls of the owner, so a flag is enough.
-        class Mutex
-        {
-        public:
-            inline bool tryLock() { if(locked) return false; locked = true; return true; }
-            inline void unlock() { locked = false; }
-
-        private:
-            bool locked = false;
-        };
-
-        class Lock
-        {
-        public:
-            explicit Lock(Mutex& mutex) : mutex(mutex), owned(mutex.tryLock()) {}
-            ~Lock() { if(owned) mutex.unlock(); }
-
-            Lock(const Lock&) = delete;
-            Lock& operator=(const Lock&) = delete;
-
-            inline bool owns() const { return owned; }
-
-        private:
-            Mutex& mutex;
-            bool owned;
-        };
-
         Output& output;
         ProgramStorageInt& programs;
-        Mutex mutex;
+        sys::Mutex mutex;
 
         Escape escape = Escape::NONE;
         size_t param = 0;
@@ -167,7 +140,6 @@ namespace npos::console
         int historyIndex = -1;
         etl::string<LINE_SIZE> draft;
 
-        etl::optional<etl::string_view> customGreetings = etl::nullopt;
         etl::optional<etl::string_view> customPrompt = etl::nullopt;
     };
 

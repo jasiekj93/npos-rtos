@@ -6,14 +6,9 @@
 using namespace npos;
 using namespace npos::driver;
 
-static void entry(void* arg)
-{
-    static_cast<Heartbeat*>(arg)->process();
-}
-
-Heartbeat::Heartbeat(etl::string_view name, etl::span<uint32_t> stack, etl::string_view ledName, 
-        unsigned ledId, kernel::Tick interval, Priority priority)
-    : kernel::nps::Fiber(name, stack, entry, this, priority)
+Heartbeat::Heartbeat(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& messageQueue,
+        etl::string_view ledName, unsigned ledId, kernel::Tick interval, Priority priority)
+    : kernel::ipc::Port(name, stack, messageQueue, priority)
     , ledName(ledName)
     , ledId(ledId)
     , interval(interval)
@@ -23,18 +18,12 @@ Heartbeat::Heartbeat(etl::string_view name, etl::span<uint32_t> stack, etl::stri
 void Heartbeat::process()
 {
     sys::dev::Device leds;
-    auto status = sys::dev::open(leds, ledName);
 
-    if(status != sys::dev::Status::SUCCESS)
+    if(sys::dev::open(leds, ledName) != sys::dev::Status::SUCCESS)
         return;
 
-    while(true)
-    {
-        status = sys::dev::led::toggle(leds, ledId);
-
-        if(status != sys::dev::Status::SUCCESS)
-            return;
-
+    while(sys::dev::led::toggle(leds, ledId) == sys::dev::Status::SUCCESS)
         sys::sleep(interval);
-    }
+
+    sys::dev::close(leds);
 }

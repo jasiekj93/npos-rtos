@@ -2,9 +2,3 @@
 * Log nie wyjdzie na UART, dopóki nie przyjdzie następny bajt. console::Port blokuje się w odczycie, a tylko on pisze do urządzenia (opisane w komentarzu w Port.hpp). 
 Rozwiązania to odczyt z limitem czasu albo osobny fiber do zapisu. 
 * brakujące api na fs np. stat
-
-# IN progress
-* console::port nie robi greetings 
-* mutex na kernel lub sys
-* heartbeat,
-* hashproc - on interrupt

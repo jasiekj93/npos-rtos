@@ -16,6 +16,12 @@ void Port::process()
     if(sys::dev::open(dev, deviceName) != sys::dev::Status::SUCCESS)
         return;
 
+    if(not greetings.empty())
+    {
+        write(etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>(greetings.data()), greetings.size()));
+        write(etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>("\r\n"), 2));
+    }
+
     terminal.start();
 
     uint8_t input[INPUT_BUFFER_SIZE];

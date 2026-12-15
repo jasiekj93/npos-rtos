@@ -87,28 +87,11 @@ void HashProcessor::deinitialize()
 
 void HashProcessor::onInterrupt(Interrupt& interrupt, sys::dev::msg::Hash& request)
 {
-    switch (interrupt.code)
-    {
-    case hal::Hash::Event::INPUT_COMPLETE:
-    {
-        if(request.getOperation() != sys::dev::msg::Hash::Operation::ACCUMULATE)
-            return;
+    // A chunk is done with INPUT_COMPLETE, the digest with DIGEST_COMPLETE. Any other event is an error, the request
+    // must not stay with the default (successful) status.
+    auto expected = (request.getOperation() == sys::dev::msg::Hash::Operation::ACCUMULATE)
+        ? hal::Hash::Event::INPUT_COMPLETE
+        : hal::Hash::Event::DIGEST_COMPLETE;
 
-        return void(request.setStatus(sys::dev::Status::SUCCESS));
-    }
-    case hal::Hash::Event::DIGEST_COMPLETE:
-    {
-        if(request.getOperation() == sys::dev::msg::Hash::Operation::ACCUMULATE)
-            return;
-
-        return void(request.setStatus(sys::dev::Status::SUCCESS));
-    }
-    case hal::Hash::Event::ERROR:
-    {
-        return void(request.setStatus(sys::dev::Status::DEVICE_ERROR));
-    }
-    default:
-        break;
-    }
+    request.setStatus(interrupt.code == expected ? sys::dev::Status::SUCCESS : sys::dev::Status::DEVICE_ERROR);
 }
-

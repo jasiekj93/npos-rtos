@@ -34,11 +34,15 @@ namespace npos::console
 
         inline auto& getTerminal() { return terminal; }
 
+        // Printed once, when the device is opened, before the first prompt. The view has to outlive the port.
+        inline void setGreetings(etl::string_view value) { greetings = value; }
+
         // Terminal::Output. A failed write is lost, there is nobody to tell.
         void write(etl::span<const uint8_t> data) override;
 
     private:
         etl::string_view deviceName;
+        etl::string_view greetings;
         unsigned readErrors = 0;
         Terminal terminal;
         sys::dev::Device dev = kernel::ipc::NULL_OID;
