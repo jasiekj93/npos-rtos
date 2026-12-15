@@ -14,7 +14,7 @@ HashProcessor::HashProcessor(etl::string_view name, hal::Hash& hash)
 
 bool HashProcessor::accepts(kernel::ipc::Message::Type type) const
 {
-    return (type == sys::dev::msg::Type::HASH);
+    return (type == sys::dev::msg::Type::HASH_PROCESS);
 }
 
 void HashProcessor::process(kernel::ipc::Message& message)

@@ -26,7 +26,7 @@ namespace npos::sys::dev::msg
         Hash(Device& dev, Operation operation, etl::span<const uint8_t> input, etl::span<uint8_t> output = {})
             : kernel::ipc::Message{}
         {
-            this->type = msg::Type::HASH;
+            this->type = msg::Type::HASH_PROCESS;
             this->input.link.target = dev;
             this->input.link.attributes.mode = operation;
             this->input.data = input.data();

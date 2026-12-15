@@ -16,7 +16,7 @@ namespace npos::sys::dev::msg
         CLOSE,
         CLOCK,
         LED,
-        HASH,
+        HASH_PROCESS,
         BACKUP_REGISTERS,
         TRANSCIEVER,
     };
