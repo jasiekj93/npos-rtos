@@ -14,20 +14,55 @@
 
 namespace npos::sys::lookup::api
 {
-    // Port of the Lookup. The Lookup sets it when it starts, until then it is NULL_PORT and the functions
-    // return LOOKUP_UNAVAILABLE. So the Lookup needs the highest priority: it has to run before the ports that register.
+    /**
+     * @brief The port ID of the Lookup service.
+     * 
+     * This port is set by the Lookup service when it starts. Until then, it is NULL_PORT and the functions
+     * return LOOKUP_UNAVAILABLE.
+     */
     extern kernel::ipc::PortId lookupPort;
 
+    /**
+     * @brief Register a device with the Lookup service.
+     * 
+     * @param name The name of the device to register.
+     * @param object The object ID of the device.
+     * @return msg::Status The status of the operation.
+     */
     msg::Status registerDevice(etl::string_view name, kernel::ipc::ObjectId object = kernel::ipc::NULL_OBJECT);
 
-    // Registers the calling port as the filesystem mounted under the path ("/", "/ram").
+    /**
+     * @brief Register the calling port as the filesystem mounted under the specified path.
+     * 
+     * @param path The path to register.
+     * @return msg::Status The status of the operation.
+     */
     msg::Status registerPath(etl::string_view path);
 
+    /**
+     * @brief Find a device by its name.
+     * 
+     * @param name The name of the device to find.
+     * @param oid The object ID of the found device.
+     * @return msg::Status The status of the operation.
+     */
     msg::Status findDevice(etl::string_view name, kernel::ipc::Oid& oid);
 
-    // Finds the filesystem mounted under the longest path that covers the path ("/" covers every absolute path).
+    /**
+     * @brief Find the filesystem mounted under the longest path that covers the specified path.
+     * 
+     * @param path The path to search for.
+     * @param oid The object ID of the found filesystem.
+     * @return msg::Status The status of the operation.
+     */
     msg::Status findPath(etl::string_view path, kernel::ipc::Oid& oid);
 
-    // The name a port registered (a device name before a mount path), e.g. to print who sends a log.
+    /**
+     * @brief Find the name a port registered (a device name before a mount path), e.g. to print who sends a log.
+     * 
+     * @param port The port ID to find the name for.
+     * @param name The string to store the found name.
+     * @return msg::Status The status of the operation.
+     */
     msg::Status findName(kernel::ipc::PortId port, etl::istring& name);
 }
