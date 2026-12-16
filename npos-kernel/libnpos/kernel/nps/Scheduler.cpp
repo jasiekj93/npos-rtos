@@ -10,6 +10,9 @@ Scheduler::Scheduler(FiberStorageInt& fibers, TickSource& tickSource)
     , tickSource(tickSource)
     , current(nullptr)
     , stackPointer(nullptr)
+    , idleFunction()
+    , watchdogFunction()
+    , faultCallback()
 {
 }
 
@@ -35,6 +38,9 @@ void Scheduler::run()
 
     while(not stopRequested and not areAllFibersFinished())
     {
+        if(watchdogFunction.is_valid())
+            watchdogFunction();
+
         if(Fiber* fiber = pickReadyFiber(); fiber != nullptr)
         {
             current = fiber;
@@ -42,6 +48,8 @@ void Scheduler::run()
             current = nullptr;
             inspectFiberStack(*fiber);
         }
+        else if(idleFunction.is_valid())
+            idleFunction();
     }
 
     active = nullptr;
@@ -88,7 +96,11 @@ void Scheduler::inspectFiberStack(Fiber& fiber)
     if(fiber.isStackOverflowed())
     {
         fiber.finished = true;     // uszkodzonego fibera nie wolno już uruchamiać
-        // raise(fiber, Fault::STACK_OVERFLOW);
+
+        if(faultCallback.is_valid())
+            faultCallback(fiber, Fault::STACK_OVERFLOW);
+
+        stopRequested = true;
     }
 }
 

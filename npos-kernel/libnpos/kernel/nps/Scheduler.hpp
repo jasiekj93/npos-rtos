@@ -7,6 +7,7 @@
  */
 
 #include <etl/vector.h>
+#include <etl/delegate.h>
 
 #include <libnpos/kernel/Tick.hpp>
 #include <libnpos/kernel/nps/Fiber.hpp>
@@ -16,7 +17,15 @@ namespace npos::kernel::nps
     class Scheduler
     {
     public:
+        enum class Fault
+        {
+            STACK_OVERFLOW,
+        };
+
         using FiberStorageInt = etl::ivector<Fiber*>;
+        using IdleFunction = etl::delegate<void()>;
+        using WatchdogFunction = etl::delegate<void()>;
+        using FaultCallback = etl::delegate<void(const Fiber&, Fault)>;
 
         template<size_t N>
         using FiberStorage = etl::vector<Fiber*, N>;
@@ -38,6 +47,27 @@ namespace npos::kernel::nps
         static void stop();
 
         inline static auto* getCurrentFiber() { return active ? active->current : nullptr; }
+
+        /**
+         * @brief Set the Idle Function object
+         * @note Function is called on scheduler stack (main stack), so it is prohibited to call yield, sleep, or waitForEvent from within it.
+         * @param idle  The idle function to set.
+         */
+        inline void setIdleFunction(IdleFunction idle) { idleFunction = idle; }
+
+        /**
+         * @brief Set the Watchdog Function object
+         * @note Function is called on scheduler stack (main stack), so it is prohibited to call yield, sleep, or waitForEvent from within it.
+         * @param watchdog  The watchdog function to set.
+         */
+        inline void setWatchdogFunction(WatchdogFunction watchdog) { watchdogFunction = watchdog; }
+
+        /**
+         * @brief Set the Fault Callback object
+         * @note Function is called on scheduler stack (main stack), so it is prohibited to call yield, sleep, or waitForEvent from within it.
+         * @param fault  The fault callback function to set.
+         */
+        inline void setFaultCallback(FaultCallback fault) { faultCallback = fault; }
 
         /**
          * @brief Yields execution from the current fiber back to the scheduler.
@@ -78,6 +108,9 @@ namespace npos::kernel::nps
         Fiber* current = nullptr;
         void* stackPointer = nullptr;
         bool stopRequested = false;
+        IdleFunction idleFunction;
+        WatchdogFunction watchdogFunction;
+        FaultCallback faultCallback;
     };
 
     template<size_t N>
