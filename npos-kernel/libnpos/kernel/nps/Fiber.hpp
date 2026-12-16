@@ -16,6 +16,14 @@ namespace npos::kernel::nps
     class Fiber
     {
     public:
+        enum class State
+        {
+            READY,
+            SLEEPING,
+            BLOCKED,
+            WAITING_FOR_EVENT
+        };
+
         using Entry = void (*)(void* arg);
         using Priority = uint8_t;
 
@@ -23,6 +31,12 @@ namespace npos::kernel::nps
 
         inline auto getName() const { return name; }
         inline auto getPriority() const { return priority; }
+        inline auto getState() const { return state; }
+        inline bool isFinished() const { return finished; }
+#ifdef NPOS_KERNEL_STATS
+        inline auto getRunTicks() const { return runTicks; }
+        inline auto getCalled() const { return called; }
+#endif
         
         size_t getStackSize() const; 
         size_t getStackUsed() const;
@@ -37,13 +51,7 @@ namespace npos::kernel::nps
 
         friend class Scheduler;
 
-        enum class State
-        {
-            READY,
-            SLEEPING,
-            BLOCKED,
-            WAITING_FOR_EVENT
-        };
+
 
         State state = State::READY;
 
@@ -56,6 +64,8 @@ namespace npos::kernel::nps
         bool finished = false;
         Tick wakeupTime = 0;
         volatile bool* eventFlag = nullptr;
+        Tick runTicks = 0;
+        unsigned called = 0;
     };
 
     template <size_t SIZE>

@@ -7,6 +7,7 @@
 #include <libnpos/console/program/Hexdump.hpp>
 #include <libnpos/console/program/Ls.hpp>
 #include <libnpos/console/program/Mkdir.hpp>
+#include <libnpos/console/program/Ps.hpp>
 #include <libnpos/console/program/Pwd.hpp>
 #include <libnpos/console/program/Random.hpp>
 #include <libnpos/console/program/Rm.hpp>
@@ -463,3 +464,49 @@ TEST(Programs, DateReportsAClockThatDoesNotExist)
     CHECK_EQUAL(1, rig.outcomes[0].code);
     STRCMP_EQUAL("date: /dev/none: no such device\r\n", rig.outcomes[0].output.c_str());
 }
+
+#ifdef NPOS_KERNEL_STATS
+namespace
+{
+    struct PsRun
+    {
+        Ps* ps;
+        mock::FakeHost* host;
+        int code;
+    };
+
+    void runPs(void* arg)
+    {
+        auto* run = static_cast<PsRun*>(arg);
+        run->ps->setHost(run->host);
+        run->code = run->ps->start("");
+        npos::kernel::nps::Scheduler::stop();
+    }
+
+    void finishAtOnce(void*) {}
+}
+
+TEST(Programs, PsListsTheFibersOfTheScheduler)
+{
+    mock::FakeTickSource tickSource;
+    npos::kernel::nps::SchedulerStatic<2> scheduler(tickSource);
+    mock::FakeHost host;
+    Ps ps;
+    PsRun run{&ps, &host, -1};
+
+    npos::kernel::nps::FiberStatic<1024> shell("shell", runPs, &run, 1);
+    npos::kernel::nps::FiberStatic<1024> brief("brief", finishAtOnce, nullptr, 2);
+    scheduler.add(shell);
+    scheduler.add(brief);
+
+    scheduler.run();
+
+    CHECK_EQUAL(0, run.code);
+    CHECK(host.output.find("NAME") == 0);
+    CHECK(host.output.find("shell") != etl::istring::npos);
+    CHECK(host.output.find("brief") != etl::istring::npos);
+    CHECK(host.output.find("FINISHED") != etl::istring::npos);
+    CHECK(host.output.find("idle") != etl::istring::npos);
+    CHECK(host.output.find("up: ") != etl::istring::npos);
+}
+#endif

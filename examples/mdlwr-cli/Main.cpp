@@ -4,7 +4,7 @@
  * @date 2026-12-10
  */
 
-#include <cstdio>
+#include <chrono>
 
 #include <libnpos/kernel/nps/Scheduler.hpp>
 #include <libnpos/kernel/ipc/SystemBus.hpp>
@@ -30,6 +30,7 @@
 #include <libnpos/console/program/Ls.hpp>
 #include <libnpos/console/program/Mkdir.hpp>
 #include <libnpos/console/program/Pwd.hpp>
+#include <libnpos/console/program/Ps.hpp>
 #include <libnpos/console/program/Random.hpp>
 #include <libnpos/console/program/Rmdir.hpp>
 #include <libnpos/console/program/Touch.hpp>
@@ -45,15 +46,41 @@
 #include <libnpos/driver/emulator/ConsoleUart.hpp>
 #include <libnpos/driver/emulator/Hash.hpp>
 
+static uint64_t getUnixTimeMs()
+{
+    using namespace std::chrono;
+
+    return duration_cast<milliseconds>(
+        system_clock::now().time_since_epoch()
+    ).count();
+}
+
 class FakeTickSource : public npos::kernel::TickSource
 {
 public:
-    npos::kernel::Tick getTick() override { current++; return current - 1; }
+    FakeTickSource() 
+        : start(getUnixTimeMs()) 
+    {
+    }
 
-    static npos::kernel::Tick now() { return current; }
+    npos::kernel::Tick getTick() override { return static_cast<npos::kernel::Tick>(getUnixTimeMs() - start); }
 
-    inline static npos::kernel::Tick current = 0;
+protected:
+    
+
+private:
+    uint64_t start;
 };
+
+static void idleFunction()
+{
+    auto start = getUnixTimeMs();
+
+    while(start == getUnixTimeMs())
+        ;
+
+    return;
+}
 
 int main()
 {
@@ -65,6 +92,7 @@ int main()
     npos::driver::emulator::Hash hash;
 
     npos::kernel::nps::SchedulerStatic<5> scheduler(fakeTickSource);
+    scheduler.setIdleFunction(npos::kernel::nps::Scheduler::IdleFunction(idleFunction));
     npos::kernel::ipc::SystemBusStatic<5> systemBus;
 
 
@@ -105,6 +133,9 @@ int main()
     npos::console::program::Ls lsProgram;
     npos::console::program::Mkdir mkdirProgram;
     npos::console::program::Pwd pwdProgram;
+#ifdef NPOS_KERNEL_STATS
+    npos::console::program::Ps psProgram;
+#endif
     npos::console::program::Random randomProgram;
     npos::console::program::Rmdir rmdirProgram;
     npos::console::program::Touch touchProgram;
@@ -122,6 +153,9 @@ int main()
     terminal.addProgram(lsProgram);
     terminal.addProgram(mkdirProgram);
     terminal.addProgram(pwdProgram);
+#ifdef NPOS_KERNEL_STATS
+    terminal.addProgram(psProgram);
+#endif
     terminal.addProgram(randomProgram);
     terminal.addProgram(rmdirProgram);
     terminal.addProgram(touchProgram);

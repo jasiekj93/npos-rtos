@@ -29,6 +29,7 @@
 #include <libnpos/console/program/Ls.hpp>
 #include <libnpos/console/program/Mkdir.hpp>
 #include <libnpos/console/program/Pwd.hpp>
+#include <libnpos/console/program/Ps.hpp>
 #include <libnpos/console/program/Random.hpp>
 #include <libnpos/console/program/Rm.hpp>
 #include <libnpos/console/program/Rmdir.hpp>
@@ -96,6 +97,9 @@ int main()
     npos::console::program::Ls lsProgram;
     npos::console::program::Mkdir mkdirProgram;
     npos::console::program::Pwd pwdProgram;
+#ifdef NPOS_KERNEL_STATS
+    npos::console::program::Ps psProgram(scheduler);
+#endif
     npos::console::program::Random randomProgram;
     npos::console::program::Rm rmProgram;
     npos::console::program::Rmdir rmdirProgram;
@@ -109,6 +113,9 @@ int main()
     terminal.addProgram(lsProgram);
     terminal.addProgram(mkdirProgram);
     terminal.addProgram(pwdProgram);
+#ifdef NPOS_KERNEL_STATS
+    terminal.addProgram(psProgram);
+#endif
     terminal.addProgram(randomProgram);
     terminal.addProgram(rmProgram);
     terminal.addProgram(rmdirProgram);

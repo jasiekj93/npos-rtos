@@ -47,6 +47,7 @@ namespace npos::kernel::nps
         static void stop();
 
         inline static auto* getCurrentFiber() { return active ? active->current : nullptr; }
+        inline static auto* getActive() { return active; }
 
         /**
          * @brief Set the Idle Function object
@@ -68,6 +69,12 @@ namespace npos::kernel::nps
          * @param fault  The fault callback function to set.
          */
         inline void setFaultCallback(FaultCallback fault) { faultCallback = fault; }
+
+#ifdef NPOS_KERNEL_STATS
+        inline auto getIdleTicks() const { return idleTicks; }
+        inline auto upTime() const { return tickSource.getTick() - beginTick; }
+        inline auto& getFibers() const { return fibers; }
+#endif
 
         /**
          * @brief Yields execution from the current fiber back to the scheduler.
@@ -111,6 +118,10 @@ namespace npos::kernel::nps
         IdleFunction idleFunction;
         WatchdogFunction watchdogFunction;
         FaultCallback faultCallback;
+#ifdef NPOS_KERNEL_STATS
+        Tick idleTicks = 0;
+        Tick beginTick = 0;
+#endif
     };
 
     template<size_t N>

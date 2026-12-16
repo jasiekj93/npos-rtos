@@ -36,6 +36,10 @@ void Scheduler::run()
     stopRequested = false;
     etl::sort(fibers.begin(), fibers.end(), CompareFibers{});
 
+#ifdef NPOS_KERNEL_STATS
+    beginTick = tickSource.getTick();
+#endif
+
     while(not stopRequested and not areAllFibersFinished())
     {
         if(watchdogFunction.is_valid())
@@ -44,12 +48,27 @@ void Scheduler::run()
         if(Fiber* fiber = pickReadyFiber(); fiber != nullptr)
         {
             current = fiber;
+#ifdef NPOS_KERNEL_STATS
+            auto startTick = tickSource.getTick();
+#endif
             NPOS_ctxSwitch(&stackPointer, fiber->stackPointer);   // wracamy tu, gdy fiber zrobi yield/sleep/wait lub się skończy
+#ifdef NPOS_KERNEL_STATS
+            current->called++;
+            current->runTicks += tickSource.getTick() - startTick;
+#endif
             current = nullptr;
             inspectFiberStack(*fiber);
         }
         else if(idleFunction.is_valid())
+        {
+#ifdef NPOS_KERNEL_STATS
+            auto startTick = tickSource.getTick();
+#endif
             idleFunction();
+#ifdef NPOS_KERNEL_STATS
+            idleTicks += tickSource.getTick() - startTick;
+#endif
+        }
     }
 
     active = nullptr;

@@ -31,6 +31,7 @@ cxx_includes := \
 
 # Defines
 cxx_defs := \
+-DNPOS_KERNEL_STATS
 
 # Additional objects
 # additional_objects := \

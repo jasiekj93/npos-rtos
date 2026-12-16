@@ -76,6 +76,23 @@ namespace
         mark('!');
     }
 
+    unsigned idleCalls = 0;
+    unsigned watchdogCalls = 0;
+    unsigned faultCalls = 0;
+    const Fiber* faultFiber = nullptr;
+    Scheduler::Fault faultKind = static_cast<Scheduler::Fault>(-1);
+    bool idleSawNoFiber = false;
+
+    void idle() { ++idleCalls; idleSawNoFiber = (Scheduler::getCurrentFiber() == nullptr); }
+    void watchdog() { ++watchdogCalls; }
+
+    void fault(const Fiber& fiber, Scheduler::Fault kind)
+    {
+        ++faultCalls;
+        faultFiber = &fiber;
+        faultKind = kind;
+    }
+
     void deepEntry(void*)
     {
         volatile uint8_t buffer[512];
@@ -102,6 +119,9 @@ TEST_GROUP(Scheduler)
         sleepStart = sleepEnd = 0;
         seenFiber = nullptr;
         tickInUse = &tick;
+        idleCalls = watchdogCalls = faultCalls = 0;
+        faultFiber = nullptr;
+        idleSawNoFiber = false;
     }
 };
 
@@ -216,7 +236,7 @@ TEST(Scheduler, TellsWhichFiberIsRunning)
     POINTERS_EQUAL(nullptr, Scheduler::getCurrentFiber());
 }
 
-TEST(Scheduler, DoesNotRunAFiberAfterItOverflowedItsStack)
+TEST(Scheduler, AStackOverflowStopsTheScheduler)
 {
     alignas(16) uint32_t stack[256];
     Fiber broken("broken", etl::span<uint32_t>(stack), overflowingEntry, stack, 5);
@@ -227,7 +247,83 @@ TEST(Scheduler, DoesNotRunAFiberAfterItOverflowedItsStack)
     scheduler.run();
 
     CHECK(broken.isStackOverflowed());
-    CHECK(traceIs("L"));
+    CHECK(traceIs(""));
+}
+
+TEST(Scheduler, TellsTheFaultCallbackWhichFiberOverflowedItsStack)
+{
+    alignas(16) uint32_t stack[256];
+    Fiber broken("broken", etl::span<uint32_t>(stack), overflowingEntry, stack, 5);
+    TestFiber fine("fine", markEntry, &low, 1);
+
+    scheduler.setFaultCallback(Scheduler::FaultCallback::create<&fault>());
+    scheduler.add(fine);
+    scheduler.add(broken);
+    scheduler.run();
+
+    CHECK_EQUAL(1, faultCalls);
+    POINTERS_EQUAL(&broken, faultFiber);
+    CHECK(Scheduler::Fault::STACK_OVERFLOW == faultKind);
+}
+
+TEST(Scheduler, DoesNotCallTheFaultCallbackWhenNothingIsWrong)
+{
+    TestFiber fiber("fiber", yieldingEntry, &a);
+
+    scheduler.setFaultCallback(Scheduler::FaultCallback::create<&fault>());
+    scheduler.add(fiber);
+    scheduler.run();
+
+    CHECK_EQUAL(0, faultCalls);
+}
+
+TEST(Scheduler, CallsTheIdleFunctionWhenNoFiberIsReady)
+{
+    TestFiber sleeper("sleeper", sleepingEntry, nullptr, 5);
+
+    scheduler.setIdleFunction(Scheduler::IdleFunction::create<&idle>());
+    scheduler.add(sleeper);
+    scheduler.run();
+
+    CHECK(idleCalls > 0);
+    CHECK(idleSawNoFiber);
+    CHECK(traceIs("ab"));
+}
+
+TEST(Scheduler, DoesNotCallTheIdleFunctionWhileAFiberIsReady)
+{
+    TestFiber fiber("fiber", yieldingEntry, &a);
+
+    scheduler.setIdleFunction(Scheduler::IdleFunction::create<&idle>());
+    scheduler.add(fiber);
+    scheduler.run();
+
+    CHECK_EQUAL(0, idleCalls);
+}
+
+TEST(Scheduler, CallsTheWatchdogFunctionOnceForEveryTurnOfTheLoop)
+{
+    // Three yields and the end: the fiber is switched in four times.
+    TestFiber fiber("fiber", yieldingEntry, &a);
+
+    scheduler.setWatchdogFunction(Scheduler::WatchdogFunction::create<&watchdog>());
+    scheduler.add(fiber);
+    scheduler.run();
+
+    CHECK_EQUAL(4, watchdogCalls);
+}
+
+TEST(Scheduler, CallsTheWatchdogFunctionAlsoWhenNothingIsReady)
+{
+    TestFiber sleeper("sleeper", sleepingEntry, nullptr, 5);
+
+    scheduler.setWatchdogFunction(Scheduler::WatchdogFunction::create<&watchdog>());
+    scheduler.setIdleFunction(Scheduler::IdleFunction::create<&idle>());
+    scheduler.add(sleeper);
+    scheduler.run();
+
+    CHECK(idleCalls > 0);
+    CHECK(watchdogCalls > idleCalls);
 }
 
 TEST(Scheduler, ShowsHowMuchStackAFiberUsed)
