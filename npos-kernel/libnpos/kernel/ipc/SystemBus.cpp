@@ -56,6 +56,11 @@ Port* SystemBus::getCurrentPort()
     return nullptr;
 }
 
+const SystemBus::PortStorageInt* SystemBus::getPorts()
+{
+    return active ? &active->ports : nullptr;
+}
+
 bool SystemBus::send(Message* message, PortId recipient)
 {
     if(active == nullptr)
@@ -74,6 +79,10 @@ bool SystemBus::send(Message* message, PortId recipient)
     }
 
     port->messageQueue.push(message);
+#ifdef NPOS_KERNEL_STATS
+    if(port->messageQueue.size() > port->queuePeak)
+        port->queuePeak = port->messageQueue.size();
+#endif
 
     // Only a port that waits in receive() is woken up here. One that waits for a response is not.
     if(port->state == Port::State::BLOCKED and port->receiving)

@@ -56,6 +56,9 @@ namespace npos::kernel::ipc
         // The port whose fiber is running now. Null when the running fiber is not a port or the bus is not active.
         static Port* getCurrentPort();
 
+        // The ports of the active bus in the order of their ids. Null when the bus is not active.
+        static const PortStorageInt* getPorts();
+
     protected:
         Port* findPort(PortId);
 

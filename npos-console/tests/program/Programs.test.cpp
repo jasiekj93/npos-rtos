@@ -8,6 +8,7 @@
 #include <libnpos/console/program/Ls.hpp>
 #include <libnpos/console/program/Mkdir.hpp>
 #include <libnpos/console/program/Ps.hpp>
+#include <libnpos/console/program/PsPorts.hpp>
 #include <libnpos/console/program/Pwd.hpp>
 #include <libnpos/console/program/Random.hpp>
 #include <libnpos/console/program/Rm.hpp>

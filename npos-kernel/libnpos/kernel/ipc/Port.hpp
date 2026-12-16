@@ -28,6 +28,13 @@ namespace npos::kernel::ipc
         inline auto getId() const { return id; }
         inline void setId(PortId newId) { id = newId; }
 
+        inline size_t getQueueSize() const { return messageQueue.size(); }
+        inline size_t getQueueCapacity() const { return messageQueue.max_size(); }
+#ifdef NPOS_KERNEL_STATS
+        // The most messages that waited in the queue at once.
+        inline size_t getQueuePeak() const { return queuePeak; }
+#endif
+
         // Blocking calls, they have to be called from the fiber of this port (process() or the functions it calls).
         void send(Message& message, PortId recipient);
         void receive(Message** message);
@@ -41,6 +48,9 @@ namespace npos::kernel::ipc
         MessageQueueInt& messageQueue;
         PortId id = NULL_PORT;
         bool receiving = false;
+#ifdef NPOS_KERNEL_STATS
+        size_t queuePeak = 0;
+#endif
     };
 
     template<size_t STACK, size_t MESSAGE_QUEUE>

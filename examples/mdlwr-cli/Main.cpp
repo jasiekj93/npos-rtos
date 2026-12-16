@@ -31,6 +31,7 @@
 #include <libnpos/console/program/Mkdir.hpp>
 #include <libnpos/console/program/Pwd.hpp>
 #include <libnpos/console/program/Ps.hpp>
+#include <libnpos/console/program/PsPorts.hpp>
 #include <libnpos/console/program/Random.hpp>
 #include <libnpos/console/program/Rmdir.hpp>
 #include <libnpos/console/program/Touch.hpp>
@@ -55,10 +56,10 @@ static uint64_t getUnixTimeMs()
     ).count();
 }
 
-class FakeTickSource : public npos::kernel::TickSource
+class SystemTickSource : public npos::kernel::TickSource
 {
 public:
-    FakeTickSource() 
+    SystemTickSource() 
         : start(getUnixTimeMs()) 
     {
     }
@@ -72,6 +73,7 @@ private:
     uint64_t start;
 };
 
+// Waits for the next millisecond, so one call of the idle function takes up to 1 ms.
 static void idleFunction()
 {
     auto start = getUnixTimeMs();
@@ -84,14 +86,14 @@ static void idleFunction()
 
 int main()
 {
-    FakeTickSource fakeTickSource;
+    SystemTickSource systemTickSource;
     npos::driver::emulator::Flash flash;
     npos::driver::emulator::ICache cache;
     npos::driver::emulator::Rtc rtc;
     npos::driver::emulator::ConsoleUart consoleUart;
     npos::driver::emulator::Hash hash;
 
-    npos::kernel::nps::SchedulerStatic<5> scheduler(fakeTickSource);
+    npos::kernel::nps::SchedulerStatic<5> scheduler(systemTickSource);
     scheduler.setIdleFunction(npos::kernel::nps::Scheduler::IdleFunction(idleFunction));
     npos::kernel::ipc::SystemBusStatic<5> systemBus;
 
@@ -135,6 +137,7 @@ int main()
     npos::console::program::Pwd pwdProgram;
 #ifdef NPOS_KERNEL_STATS
     npos::console::program::Ps psProgram;
+    npos::console::program::PsPorts pspProgram;
 #endif
     npos::console::program::Random randomProgram;
     npos::console::program::Rmdir rmdirProgram;
@@ -155,6 +158,7 @@ int main()
     terminal.addProgram(pwdProgram);
 #ifdef NPOS_KERNEL_STATS
     terminal.addProgram(psProgram);
+    terminal.addProgram(pspProgram);
 #endif
     terminal.addProgram(randomProgram);
     terminal.addProgram(rmdirProgram);
