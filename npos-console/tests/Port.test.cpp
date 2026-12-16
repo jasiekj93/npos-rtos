@@ -100,6 +100,15 @@ namespace
     };
 }
 
+namespace
+{
+    bool endsWith(const etl::string<1024>& text, etl::string_view suffix)
+    {
+        return text.size() >= suffix.size()
+            and etl::string_view(text.c_str() + text.size() - suffix.size(), suffix.size()) == suffix;
+    }
+}
+
 TEST_GROUP(ConsolePort)
 {
     FakeTickSource tickSource;
@@ -146,7 +155,7 @@ TEST(ConsolePort, PrintsThePromptReadsTheTypedLineRunsTheCommandAndPrintsTheProm
 
     run(port);
 
-    STRCMP_EQUAL("npos:/> pwd\r\n/\r\nnpos:/> ", uart.sent.c_str());
+    CHECK(endsWith(uart.sent, "npos:/> pwd\r\n/\r\nnpos:/> "));
 }
 
 TEST(ConsolePort, PrintsTheGreetingsBeforeTheFirstPrompt)
@@ -159,13 +168,14 @@ TEST(ConsolePort, PrintsTheGreetingsBeforeTheFirstPrompt)
     STRCMP_EQUAL("Welcome\r\nnpos:/> ", uart.sent.c_str());
 }
 
-TEST(ConsolePort, PrintsNoGreetingsByDefault)
+TEST(ConsolePort, PrintsTheVersionAndAHintWhenThereAreNoCustomGreetings)
 {
     console::PortStatic<2048, 2, 4> port("console", "/dev/uart", 5);
 
     run(port);
 
-    STRCMP_EQUAL("npos:/> ", uart.sent.c_str());
+    CHECK(uart.sent.find("Welcome to npos ") != etl::string<1024>::npos);
+    CHECK(endsWith(uart.sent, "available programs.\r\nnpos:/> "));
 }
 
 TEST(ConsolePort, HandlesTheBytesOfManyReads)

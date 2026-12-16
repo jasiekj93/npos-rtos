@@ -31,6 +31,8 @@ namespace npos::kernel::ipc
         // Blocking calls, they have to be called from the fiber of this port (process() or the functions it calls).
         void send(Message& message, PortId recipient);
         void receive(Message** message);
+        // Does not wait: false when the queue is empty.
+        bool tryReceive(Message** message);
         void respond(Message* message);
 
     private:

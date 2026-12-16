@@ -324,6 +324,22 @@ TEST(Ipc, APortWaitingForAResponseDoesNotTakeAMessageThatCameMeanwhile)
     CHECK_EQUAL(3, clientStatus);
 }
 
+TEST(Ipc, TryReceiveTakesAWaitingMessageAndDoesNotWaitWhenThereIsNone)
+{
+    ipc::SystemBusStatic<4> bus;
+    FnPort port("port", rememberCurrentPort, 1);
+    bus.add(port);
+    ipc::Message message{}, other{};
+    ipc::Message* taken = nullptr;
+
+    CHECK(not port.tryReceive(&taken));
+
+    ipc::SystemBus::send(&message, port.getId());
+    CHECK(port.tryReceive(&taken));
+    POINTERS_EQUAL(&message, taken);
+    CHECK(not port.tryReceive(&taken));
+}
+
 TEST(Ipc, TellsWhichPortIsRunning)
 {
     Rig rig;

@@ -40,6 +40,9 @@ namespace npos::console
         // Terminal::Output. A failed write is lost, there is nobody to tell.
         void write(etl::span<const uint8_t> data) override;
 
+    protected:
+        void print(etl::string_view);
+
     private:
         etl::string_view deviceName;
         etl::string_view greetings;

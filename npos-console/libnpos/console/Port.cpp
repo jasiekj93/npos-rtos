@@ -1,5 +1,7 @@
 #include "Port.hpp"
 
+#include <libnpos/Version.hpp>
+
 using namespace npos;
 using namespace npos::console;
 
@@ -18,8 +20,18 @@ void Port::process()
 
     if(not greetings.empty())
     {
-        write(etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>(greetings.data()), greetings.size()));
-        write(etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>("\r\n"), 2));
+        print(greetings);
+        print("\r\n");
+    }
+    else
+    {
+        static constexpr size_t GREETING_SIZE = 128;
+
+        etl::string<GREETING_SIZE> text("\r\nWelcome to npos ");
+        VERSION.toString(text, true);
+        text.append("\r\nType 'help' to list the available programs.\r\n");
+
+        print(etl::string_view(text.data(), text.size()));
     }
 
     terminal.start();
@@ -48,4 +60,9 @@ void Port::process()
 void Port::write(etl::span<const uint8_t> data)
 {
     sys::dev::transciever::write(dev, data);
+}
+
+void Port::print(etl::string_view value)
+{
+    write(etl::span<const uint8_t>(reinterpret_cast<const uint8_t*>(value.data()), value.size()));
 }

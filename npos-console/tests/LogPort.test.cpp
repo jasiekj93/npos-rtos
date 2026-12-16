@@ -9,6 +9,8 @@
 #include <libnpos/sys/lookup/Api.hpp>
 #include <libnpos/sys/lookup/Lookup.hpp>
 
+#include <algorithm>
+
 #include <CppUTest/TestHarness.h>
 
 using namespace npos;
@@ -88,7 +90,24 @@ namespace
 
         void process() override
         {
+            // The console is writing to the slow device by then, the log port has started.
+            nps::Scheduler::sleep(30);
             sys::log::write(sys::log::Level::WARNING) << "from client " << 42 << sys::log::endl;
+            nps::Scheduler::stop();
+        }
+    };
+
+    // Logs two times in a row.
+    class Burst : public BasePort
+    {
+    public:
+        using BasePort::BasePort;
+
+        void process() override
+        {
+            nps::Scheduler::sleep(30);
+            sys::log::write(sys::log::Level::WARNING) << "first" << sys::log::endl;
+            sys::log::write(sys::log::Level::WARNING) << "second" << sys::log::endl;
             nps::Scheduler::stop();
         }
     };
@@ -102,7 +121,7 @@ namespace
             RecordingOutput::write(data);
 
             if(slowDown)
-                nps::Scheduler::sleep(20);
+                nps::Scheduler::sleep(300);
         }
 
         bool slowDown = true;
@@ -149,6 +168,7 @@ TEST(LogPort, PrintsTheLogWithThePortOfASenderThatHasNoName)
     message.sender = 7;
 
     logPort.handle(message);
+    logPort.flush();
     flush();
 
     STRCMP_EQUAL("[{7} info] hello\r\n", output.text.c_str());
@@ -162,6 +182,7 @@ TEST(LogPort, MarksAMessageThatDidNotFit)
     message.sender = 7;
 
     logPort.handle(message);
+    logPort.flush();
     flush();
 
     STRCMP_EQUAL("[{7} error!!!] cut\r\n", output.text.c_str());
@@ -174,6 +195,7 @@ TEST(LogPort, AnswersARequestThatIsNotALog)
     message.type = 0x7FFF;
 
     logPort.handle(message);
+    logPort.flush();
     flush();
 
     CHECK_EQUAL(ipc::Message::MESSAGE_NOT_SUPPORTED, message.output.status);
@@ -205,6 +227,7 @@ TEST(LogPort, ShowsTheNameFromTheLookupAndThePortWhenThereIsNone)
     scheduler.add(client);
     scheduler.add(watchdog);
     scheduler.run();
+    logPort.flush();
     flush();
 
     CHECK_EQUAL(logPort.getId(), sys::log::recipient);
@@ -228,20 +251,22 @@ TEST(LogPort, FallsBackToThePortWhenTheLookupDoesNotRun)
     scheduler.add(client);
     scheduler.add(watchdog);
     scheduler.run();
+    logPort.flush();
     flush();
 
     STRCMP_EQUAL("[{1} warning] from client 42\r\n", output.text.c_str());
 }
 
-// The console is writing to a slow device when the log comes. The log waits until the terminal is free
-// and the text of the console, which was being written, is not lost. The log port has the lower priority.
-TEST(LogPort, WaitsForTheTerminalThatTheConsoleIsUsing)
+// The console is writing to a slow device when the log comes. The sender gets the response at once, the log
+// waits in the buffer of the port until the terminal is free, and the text of the console, which was being written,
+// is not lost. The log port has the lower priority.
+TEST(LogPort, KeepsTheLogInTheBufferWhileTheConsoleIsUsingTheTerminal)
 {
     SlowOutput slow;
     TerminalStatic<1> busy{slow};
     LogPortStatic<1024, 2> logPort(busy, 2);
     Console console(busy, 5);
-    ImmediateClient client("client", 1);
+    ImmediateClient client("client", 8);
     Watchdog watchdog;
 
     ipc::SystemBusStatic<4> bus;
@@ -258,11 +283,88 @@ TEST(LogPort, WaitsForTheTerminalThatTheConsoleIsUsing)
     scheduler.add(watchdog);
     scheduler.run();
 
+    // The client was answered (it stopped the scheduler), the log is not in the terminal yet.
     STRCMP_EQUAL("npos:/> ", slow.text.c_str());
+    CHECK_EQUAL(1, logPort.pending());
 
+    // The console finishes, the port moves the log to the terminal on its own.
     slow.slowDown = false;
+    scheduler.run();
+    CHECK_EQUAL(0, logPort.pending());
     busy.process(etl::span<const uint8_t>());
 
     CHECK(slow.text.find("npos:/> ") == 0);
     CHECK(slow.text.find("[{2} warning] from client 42\r\n") != etl::string<8192>::npos);
+}
+
+TEST(LogPort, PrintsTheLogsInTheOrderTheyCame)
+{
+    LogPortStatic<256, 2, 4> logPort(terminal);
+
+    for(auto text : {"one", "two", "three"})
+    {
+        sys::log::msg::Syslog message(sys::log::Level::INFO, text, false);
+        message.sender = 7;
+        logPort.handle(message);
+    }
+
+    CHECK_EQUAL(3, logPort.pending());
+    CHECK(logPort.tryFlush());
+    CHECK_EQUAL(0, logPort.pending());
+    flush();
+
+    STRCMP_EQUAL("[{7} info] one\r\n[{7} info] two\r\n[{7} info] three\r\n", output.text.c_str());
+}
+
+TEST(LogPort, CutsAMessageThatIsTooLongAndMarksIt)
+{
+    LogPortStatic<256, 2> logPort(terminal);
+    etl::string<LogPort::MAX_MESSAGE_LENGTH + 10> longText(LogPort::MAX_MESSAGE_LENGTH + 10, 'X');
+    sys::log::msg::Syslog message(sys::log::Level::INFO, etl::string_view(longText.c_str(), longText.size()), false);
+    message.sender = 7;
+
+    logPort.handle(message);
+    logPort.flush();
+    flush();
+
+    CHECK(output.text.find("[{7} info!!!] ") == 0);
+    CHECK_EQUAL(LogPort::MAX_MESSAGE_LENGTH, static_cast<size_t>(std::count(output.text.begin(), output.text.end(), 'X')));
+}
+
+// The buffer is full and the terminal is used by the console: the port flushes first (it waits for the console) and
+// only then answers, so no log is lost.
+TEST(LogPort, FlushesTheFullBufferBeforeItAnswers)
+{
+    SlowOutput slow;
+    TerminalStatic<1> busy{slow};
+    LogPortStatic<1024, 4, 1> logPort(busy, 2);
+    Console console(busy, 5);
+    Burst client("client", 8);
+    Watchdog watchdog;
+
+    ipc::SystemBusStatic<4> bus;
+    bus.add(logPort);
+    bus.add(console);
+    bus.add(client);
+    bus.add(watchdog);
+    bus.makeActive();
+
+    nps::SchedulerStatic<4> scheduler(tickSource);
+    scheduler.add(logPort);
+    scheduler.add(console);
+    scheduler.add(client);
+    scheduler.add(watchdog);
+    scheduler.run();
+
+    // The second log found the buffer (one entry) full while the console was using the terminal: the port waited for it,
+    // moved the first log to the terminal and only then took the second one. Nothing is lost and the order is kept.
+    CHECK_EQUAL(0, logPort.pending());
+    slow.slowDown = false;
+    busy.process(etl::span<const uint8_t>());
+
+    auto first = slow.text.find("first");
+    auto second = slow.text.find("second");
+    CHECK(first != etl::string<8192>::npos);
+    CHECK(second != etl::string<8192>::npos);
+    CHECK(first < second);
 }

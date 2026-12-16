@@ -50,6 +50,16 @@ void Port::receive(Message** message)
     }
 }
 
+bool Port::tryReceive(Message** message)
+{
+    if(messageQueue.empty())
+        return false;
+
+    *message = messageQueue.front();
+    messageQueue.pop();
+    return true;
+}
+
 void Port::respond(Message* message)
 {
     SystemBus::respond(message);

@@ -1,5 +1,6 @@
 #include "LogPort.hpp"
 
+#include <libnpos/kernel/nps/Scheduler.hpp>
 #include <libnpos/sys/log/Api.hpp>
 #include <libnpos/sys/log/msg/Syslog.hpp>
 #include <libnpos/sys/lookup/Api.hpp>
@@ -9,8 +10,9 @@ using namespace npos;
 using namespace npos::console;
 
 LogPort::LogPort(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& messageQueue,
-    Terminal& terminal, Priority priority)
+    EntryQueueInt& entries, Terminal& terminal, Priority priority)
     : kernel::ipc::Port(name, stack, messageQueue, priority)
+    , entries(entries)
     , terminal(terminal)
 {
 }
@@ -22,9 +24,21 @@ void LogPort::process()
     for(;;)
     {
         kernel::ipc::Message* message = nullptr;
-        receive(&message);
+
+        if(entries.empty())
+            receive(&message);
+        else if(not tryReceive(&message))
+        {
+            // Nobody waits for a response, the logs wait for the terminal.
+            if(not tryFlush())
+                kernel::nps::Scheduler::sleep(RETRY_TICKS);
+
+            continue;
+        }
+
         handle(*message);
         respond(message);
+        tryFlush();
     }
 }
 
@@ -38,13 +52,50 @@ void LogPort::handle(kernel::ipc::Message& message)
 
     auto& request = static_cast<sys::log::msg::Syslog&>(message);
 
-    Source source;
-    findSource(request.sender, source);
+    if(entries.full())
+        flush();
 
-    terminal.log(request.getLevel(), etl::string_view(source.c_str(), source.size()),
-        request.getMessage(), request.getOverflow());
+    auto text = request.getMessage();
+    auto length = (text.size() < MAX_MESSAGE_LENGTH) ? text.size() : MAX_MESSAGE_LENGTH;
+
+    Entry entry;
+    entry.level = request.getLevel();
+    entry.overflow = request.getOverflow() or length < text.size();
+    findSource(request.sender, entry.source);
+    entry.message.assign(text.data(), length);
+    entries.push(entry);
 
     message.output.status = 0;
+}
+
+bool LogPort::tryFlush()
+{
+    while(not entries.empty())
+    {
+        auto& entry = entries.front();
+
+        if(not terminal.tryLog(entry.level, etl::string_view(entry.source.c_str(), entry.source.size()),
+            etl::string_view(entry.message.c_str(), entry.message.size()), entry.overflow))
+        {
+            return false;
+        }
+
+        entries.pop();
+    }
+
+    return true;
+}
+
+void LogPort::flush()
+{
+    while(not entries.empty())
+    {
+        auto& entry = entries.front();
+
+        terminal.log(entry.level, etl::string_view(entry.source.c_str(), entry.source.size()),
+            etl::string_view(entry.message.c_str(), entry.message.size()), entry.overflow);
+        entries.pop();
+    }
 }
 
 void LogPort::findSource(kernel::ipc::PortId sender, Source& source)

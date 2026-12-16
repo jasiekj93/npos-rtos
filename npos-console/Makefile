@@ -30,6 +30,7 @@ $(wildcard libnpos/console/utils/*.cpp) \
 # Includes
 cxx_includes := \
 -I. \
+-I$(project_dir)/npos \
 -I$(project_dir)/npos-kernel \
 -I$(project_dir)/npos-sys \
 

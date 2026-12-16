@@ -71,6 +71,9 @@ namespace npos::console
          */
         void log(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow);
 
+        // The same, but it does not wait: false when the owner is inside of the terminal, the call can be repeated later.
+        bool tryLog(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow);
+
         // The logs below this level are dropped.
         inline void setLogLevel(sys::log::Level level) { logLevel = level; }
         inline sys::log::Level getLogLevel() const { return logLevel; }
@@ -106,6 +109,9 @@ namespace npos::console
         void help();
         void prompt();
         void printPrompt();
+
+        // The body of log(), the mutex is taken by the caller.
+        void put(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow);
 
         // Puts the text in the buffer, expanding "\n" to "\r\n". A full buffer is sent to the Output, but not
         // when the buffer is being filled by log(): the text that does not fit is cut off then.

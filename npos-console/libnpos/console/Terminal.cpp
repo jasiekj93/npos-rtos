@@ -43,6 +43,22 @@ void Terminal::log(sys::log::Level level, etl::string_view source, etl::string_v
 {
     sys::Lock lock(mutex, sys::Lock::WAIT);
 
+    put(level, source, message, overflow);
+}
+
+bool Terminal::tryLog(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow)
+{
+    sys::Lock lock(mutex);
+
+    if(not lock.owns())
+        return false;
+
+    put(level, source, message, overflow);
+    return true;
+}
+
+void Terminal::put(sys::log::Level level, etl::string_view source, etl::string_view message, bool overflow)
+{
     if(level < logLevel)
         return;
 
