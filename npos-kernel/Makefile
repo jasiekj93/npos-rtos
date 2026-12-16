@@ -35,6 +35,10 @@ cxx_includes := \
 # Defines
 cxx_defs := \
 
+ifeq ($(BUILD), debug)
+cxx_defs += -DNPOS_KERNEL_STATS
+endif
+
 # Additional objects
 # additional_objects := \
 

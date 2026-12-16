@@ -71,3 +71,6 @@ npos-mdlwr: npos-kernel npos-sys npos-littlefs npos-driver npos-console
 npos-usr: npos-kernel npos-sys 
 
 # Custom targets
+ifeq ($(BUILD), debug)
+export custom_cxx_flags += -DNPOS_KERNEL_STATS
+endif

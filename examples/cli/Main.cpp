@@ -98,7 +98,7 @@ int main()
     npos::console::program::Mkdir mkdirProgram;
     npos::console::program::Pwd pwdProgram;
 #ifdef NPOS_KERNEL_STATS
-    npos::console::program::Ps psProgram(scheduler);
+    npos::console::program::Ps psProgram;
 #endif
     npos::console::program::Random randomProgram;
     npos::console::program::Rm rmProgram;

@@ -122,8 +122,8 @@ int PsPorts::start(etl::string_view args)
     appendColumn(summary, "idle", 4 + NAME_WIDTH + 4 + STATE_WIDTH);
     appendPercent(summary, scheduler->getIdleTicks(), upTime);
     summary.append("\r\nup: ");
-    utils::text::appendNumber(summary, upTime);
-    summary.append(" ticks\r\n");
+    utils::text::appendNumber(summary, upTime/1000);
+    summary.append(" s\r\n");
     host->print(etl::string_view(summary.c_str(), summary.size()));
 
     return 0;
