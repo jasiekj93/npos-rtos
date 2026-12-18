@@ -200,6 +200,7 @@ namespace fake
         {
             receiveBuffer = data;
             receiveSize = size;
+            ++receiveCount;
             return receiveOk;
         }
 
@@ -207,7 +208,7 @@ namespace fake
         void clearInterruptHandler() override { interrupts.clear(); }
 
         bool initOk = true, transmitOk = true, receiveOk = true;
-        unsigned initCount = 0, deinitCount = 0;
+        unsigned initCount = 0, deinitCount = 0, receiveCount = 0;
         uint8_t* receiveBuffer = nullptr;
         size_t receiveSize = 0;
         etl::vector<uint8_t, 16> transmitted;

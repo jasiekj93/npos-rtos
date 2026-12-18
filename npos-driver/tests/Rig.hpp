@@ -58,12 +58,16 @@ namespace rig
             bus.add(watchdog);
             bus.makeActive();
 
-            npos::kernel::nps::SchedulerStatic<5> scheduler(tickSource);
+            npos::kernel::nps::SchedulerStatic<6> scheduler(tickSource);
             scheduler.add(lookup);
             scheduler.add(drivers);
             scheduler.add(runner);
             scheduler.add(watchdog);
             scheduler.add(isr);
+
+            if(extra != nullptr)
+                scheduler.add(*extra);
+
             scheduler.run();
 
             finished = runner.finished;
@@ -73,6 +77,9 @@ namespace rig
         bool finished = false;
 
         npos::driver::PortStatic<2048, 4, 6> drivers{"drivers", 5};
+
+        // A fiber of a handler (e.g. the receiver of UartBuffered) to run with the rest.
+        npos::kernel::nps::Fiber* extra = nullptr;
 
     private:
         template<typename Callable>
