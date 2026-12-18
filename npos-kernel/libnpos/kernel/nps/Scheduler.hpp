@@ -70,6 +70,7 @@ namespace npos::kernel::nps
          */
         inline void setFaultCallback(FaultCallback fault) { faultCallback = fault; }
 
+
 #ifdef NPOS_KERNEL_STATS
         inline auto getIdleTicks() const { return idleTicks; }
         inline auto upTime() const { return tickSource.getTick() - beginTick; }
@@ -82,9 +83,26 @@ namespace npos::kernel::nps
          */
         static void yield();
 
+        /**
+         * @brief Puts the current fiber to sleep for the specified number of ticks.
+         * 
+         * @param ticks  Number of ticks to sleep.
+         */
         static void sleep(Tick ticks);
 
+        /**
+         * @brief Puts the current fiber to wait for the specified event flag to become true.
+         * 
+         * @param eventFlag  The event flag to wait for.
+         */
         static void waitForEvent(volatile bool& eventFlag);
+
+        /**
+         * @brief Get the current tick count from the tick source.
+         * 
+         * @return Tick 
+         */
+        static inline Tick getTick() { return active->tickSource.getTick(); }
 
     protected:
         /**

@@ -11,4 +11,5 @@
 namespace npos::sys
 {
     void sleep(kernel::Tick ticks);
+    kernel::Tick getTick();
 }

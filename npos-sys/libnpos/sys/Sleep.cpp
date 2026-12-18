@@ -8,4 +8,9 @@ namespace npos::sys
     {
         kernel::nps::Scheduler::sleep(ticks);
     }
+
+    kernel::Tick getTick()
+    {
+        return kernel::nps::Scheduler::getTick();
+    }
 }
