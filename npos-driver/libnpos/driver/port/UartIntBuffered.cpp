@@ -7,13 +7,16 @@ using namespace npos;
 using namespace npos::driver;
 using namespace npos::driver::port;
 
-UartIntBuffered::UartIntBuffered(etl::string_view name, hal::UartInterrupt& uart, etl::span<uint32_t> stack, MessageQueueInt& messageQueue, Priority priority)
+UartIntBuffered::UartIntBuffered(etl::string_view name, hal::UartInterrupt& uart, etl::span<uint32_t> stack, 
+    MessageQueueInt& messageQueue, Priority priority, RxQueueInt& rxQueue, RxBufferInt rxBuffer)
     : kernel::ipc::Port(name, stack, messageQueue, priority)
     , uart(uart)
     , rxInterrupt()
     , txInterrupt()
     , txRequest(nullptr)
     , closeRequest(nullptr)
+    , rxQueue(rxQueue)
+    , rxBuffer(rxBuffer)
 {
 }
 

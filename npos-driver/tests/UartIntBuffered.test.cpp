@@ -21,12 +21,12 @@ namespace
 
 TEST_GROUP(UartIntBufferedPort)
 {
-    static constexpr size_t CHUNK = port::UartIntBuffered::RX_BUFFER_SIZE;
-    static constexpr size_t QUEUE = port::UartIntBuffered::RX_QUEUE_SIZE;
+    static constexpr size_t CHUNK = port::UartIntBuffered::DEFAULT_RX_BUFFER_SIZE;
+    static constexpr size_t QUEUE = port::UartIntBuffered::DEFAULT_RX_QUEUE_SIZE;
 
     rig::Rig rig;
     fake::UartInterrupt uart;
-    port::UartIntBufferedStatic<1024, 4> port{"/dev/uart", uart, 6};
+    port::UartIntBufferedStatic<1024, 4, QUEUE, CHUNK> port{"/dev/uart", uart, 6};
 
     void setup() override
     {

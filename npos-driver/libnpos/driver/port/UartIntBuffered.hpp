@@ -20,10 +20,19 @@ namespace npos::driver::port
     class UartIntBuffered : public kernel::ipc::Port
     {
     public:
-        static constexpr size_t RX_BUFFER_SIZE = 128;
-        static constexpr size_t RX_QUEUE_SIZE = 1024;
+        static constexpr size_t DEFAULT_RX_BUFFER_SIZE = 128;
+        static constexpr size_t DEFAULT_RX_QUEUE_SIZE = 1024;
 
-        UartIntBuffered(etl::string_view name, hal::UartInterrupt&, etl::span<uint32_t> stack, MessageQueueInt&, Priority);
+        using RxQueueInt = etl::iqueue<uint8_t>;
+        using RxBufferInt = etl::span<uint8_t>;
+
+        template<size_t SIZE>
+        using RxQueue = etl::queue<uint8_t, SIZE>;
+
+        template<size_t SIZE>
+        using RxBuffer = etl::array<uint8_t, SIZE>;
+
+        UartIntBuffered(etl::string_view name, hal::UartInterrupt&, etl::span<uint32_t> stack, MessageQueueInt&, Priority, RxQueueInt&, RxBufferInt);
 
         void process() override;
 
@@ -51,24 +60,27 @@ namespace npos::driver::port
         sys::dev::msg::Transciever* txRequest;
         sys::dev::msg::Close* closeRequest;
 
-        etl::array<uint8_t, RX_BUFFER_SIZE> rxBuffer;
-        etl::queue<uint8_t, RX_QUEUE_SIZE> rxQueue;
+        RxBufferInt rxBuffer;
+        RxQueueInt& rxQueue;
         bool receiving = false;
         bool transmitting = false;
         bool rxError = false;
     };
 
-    template<size_t STACK, size_t MESSAGE_QUEUE>
+    template<size_t STACK, size_t MESSAGE_QUEUE, size_t RX_QUEUE = UartIntBuffered::DEFAULT_RX_QUEUE_SIZE,
+        size_t RX_BUFFER = UartIntBuffered::DEFAULT_RX_BUFFER_SIZE>
     class UartIntBufferedStatic : public UartIntBuffered
     {
     public:
         UartIntBufferedStatic(etl::string_view name, hal::UartInterrupt& uart, Priority priority = 0)
-            : UartIntBuffered(name, uart, stack, messageQueueStorage, priority)
+            : UartIntBuffered(name, uart, stack, messageQueueStorage, priority, rxQueueStorage, rxBufferStorage)
         {
         }
 
     private:
         MessageQueue<MESSAGE_QUEUE> messageQueueStorage;
+        RxQueue<RX_QUEUE> rxQueueStorage;
+        RxBuffer<RX_BUFFER> rxBufferStorage;
         alignas(16) uint32_t stack[STACK];
     };
 }
