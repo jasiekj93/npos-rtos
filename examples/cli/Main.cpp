@@ -5,6 +5,7 @@
  */
 
 #include <cstdio>
+#include <chrono>
 
 #include <libnpos/kernel/nps/Scheduler.hpp>
 #include <libnpos/kernel/ipc/SystemBus.hpp>
@@ -14,7 +15,7 @@
 #include <libnpos/littlefs/Port.hpp>
 
 #include <libnpos/driver/Port.hpp>
-#include <libnpos/driver/handler/UartInterrupt.hpp>
+#include <libnpos/driver/port/UartIntBuffered.hpp>
 #include <libnpos/driver/handler/RtcClock.hpp>
 
 #include <libnpos/console/LogPort.hpp>
@@ -40,26 +41,34 @@
 #include <libnpos/driver/emulator/Rtc.hpp>
 #include <libnpos/driver/emulator/ConsoleUart.hpp>
 
-class FakeTickSource : public npos::kernel::TickSource
+// The tick is a millisecond, so UartIntBuffered polls its UART in the real time and does not starve the others
+class SystemTickSource : public npos::kernel::TickSource
 {
 public:
-    npos::kernel::Tick getTick() override { current++; return current - 1; }
+    SystemTickSource() : start(now()) {}
 
-    static npos::kernel::Tick now() { return current; }
+    npos::kernel::Tick getTick() override { return static_cast<npos::kernel::Tick>(now() - start); }
 
-    inline static npos::kernel::Tick current = 0;
+private:
+    static uint64_t now()
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    uint64_t start;
 };
 
 int main()
 {
-    FakeTickSource fakeTickSource;
+    SystemTickSource systemTickSource;
     npos::driver::emulator::Flash flash;
     npos::driver::emulator::ICache cache;
     npos::driver::emulator::Rtc rtc;
     npos::driver::emulator::ConsoleUart consoleUart;
 
-    npos::kernel::nps::SchedulerStatic<5> scheduler(fakeTickSource);
-    npos::kernel::ipc::SystemBusStatic<5> systemBus;
+    npos::kernel::nps::SchedulerStatic<6> scheduler(systemTickSource);
+    npos::kernel::ipc::SystemBusStatic<6> systemBus;
 
 
     npos::sys::lookup::LookupStatic<1024, 10, 10> lookup;
@@ -74,10 +83,12 @@ int main()
     scheduler.add(driverPort);
     systemBus.add(driverPort);
 
-    npos::driver::handler::UartInterrupt uartInterrupt("/dev/tty0", consoleUart);
-    driverPort.add(uartInterrupt);
     npos::driver::handler::RtcClock rtcClock("/dev/rtc", rtc);
     driverPort.add(rtcClock);
+
+    npos::driver::port::UartIntBufferedStatic<1024, 10> uartPort("/dev/tty0", consoleUart, 3);
+    scheduler.add(uartPort);
+    systemBus.add(uartPort);
 
     npos::console::PortStatic<1024, 10, 20> consolePort("term" , "/dev/tty0", 2);
     scheduler.add(consolePort);

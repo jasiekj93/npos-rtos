@@ -1,6 +1,7 @@
 #include "Port.hpp"
 
 #include <libnpos/Version.hpp>
+#include <libnpos/sys/Sleep.hpp>
 
 using namespace npos;
 using namespace npos::console;
@@ -52,6 +53,10 @@ void Port::process()
 
         readErrors = 0;
         terminal.process(etl::span<const uint8_t>(input, bytesRead));
+
+        // A device that does not wait for bytes (e.g. UartIntBuffered) answers at once, give the others the time
+        if(bytesRead == 0)
+            sys::sleep(1);
     }
 
     sys::dev::close(dev);

@@ -13,10 +13,13 @@ namespace rig
     class FakeTickSource : public npos::kernel::TickSource
     {
     public:
-        npos::kernel::Tick getTick() override { return current++; }
+        // The time passes slowly, so a port that polls (sleeps a tick in a loop) does not starve the lower ones.
+        npos::kernel::Tick getTick() override { return calls++ / CALLS_PER_TICK; }
 
     private:
-        npos::kernel::Tick current = 0;
+        static constexpr npos::kernel::Tick CALLS_PER_TICK = 16;
+
+        npos::kernel::Tick calls = 0;
     };
 
     /**
@@ -27,7 +30,7 @@ namespace rig
     class Rig
     {
     public:
-        // Ids of the ports: lookup 0, drivers 1, runner 2, watchdog 3.
+        // Ids of the ports: lookup 0, drivers 1, runner 2, watchdog 3, extra 4.
         static constexpr npos::kernel::ipc::PortId DRIVERS = 1;
 
         Rig()
@@ -51,11 +54,15 @@ namespace rig
             Watchdog watchdog;
             npos::kernel::nps::FiberStatic<1024> isr("isr", &Rig::invokeIsr<InterruptsType>, &interrupts, 0);
 
-            npos::kernel::ipc::SystemBusStatic<4> bus;
+            npos::kernel::ipc::SystemBusStatic<5> bus;
             bus.add(lookup);
             bus.add(drivers);
             bus.add(runner);
             bus.add(watchdog);
+
+            if(extra != nullptr)
+                bus.add(*extra);
+
             bus.makeActive();
 
             npos::kernel::nps::SchedulerStatic<6> scheduler(tickSource);
@@ -78,8 +85,8 @@ namespace rig
 
         npos::driver::PortStatic<2048, 4, 6> drivers{"drivers", 5};
 
-        // A fiber of a handler (e.g. the receiver of UartBuffered) to run with the rest.
-        npos::kernel::nps::Fiber* extra = nullptr;
+        // A port that is not a handler (e.g. UartIntBuffered), it gets the id 4.
+        npos::kernel::ipc::Port* extra = nullptr;
 
     private:
         template<typename Callable>

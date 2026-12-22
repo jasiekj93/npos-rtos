@@ -38,6 +38,8 @@ namespace
         {
             sent.append(reinterpret_cast<const char*>(data), size);
 
+            auto* handler = handlers[Channel::TRANSMIT];
+
             if(handler != nullptr)
             {
                 handler->code = Event::TRANSMIT_COMPLETE;
@@ -58,6 +60,8 @@ namespace
             std::memcpy(data, input[next], length);
             next++;
 
+            auto* handler = handlers[Channel::RECEIVE];
+
             if(handler != nullptr)
             {
                 handler->code = Event::RECEIVE_COMPLETE;
@@ -68,8 +72,8 @@ namespace
             return true;
         }
 
-        void setInterruptHandler(driver::Interrupt* value) override { handler = value; }
-        void clearInterruptHandler() override { handler = nullptr; }
+        void setInterruptHandler(driver::Interrupt* value, driver::Channel channel = 0) override { handlers[channel] = value; }
+        void clearInterruptHandler(driver::Channel channel = 0) override { handlers[channel] = nullptr; }
 
         const char* input[4] = {};
         size_t chunks = 0;
@@ -82,7 +86,7 @@ namespace
         int deinitCount = 0;
 
     private:
-        driver::Interrupt* handler = nullptr;
+        driver::Interrupt* handlers[2] = {};
     };
 
     // Ends the test when the others had time to do all they could. It has the highest priority, so a port that

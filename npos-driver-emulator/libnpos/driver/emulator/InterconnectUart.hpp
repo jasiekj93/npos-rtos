@@ -51,7 +51,7 @@ namespace npos::driver::emulator
             if(not destination or not destination->receiveBytes(data, size))
                 return false;
 
-            notifyInterrupt(Event::TRANSMIT_COMPLETE);
+            notifyInterrupt(Channel::TRANSMIT, Event::TRANSMIT_COMPLETE);
             return true;
         }
 
@@ -61,6 +61,7 @@ namespace npos::driver::emulator
                 return false;
 
             bool complete = false;
+            size_t received = 0;
             {
                 std::lock_guard<std::mutex> lock(stateMutex);
                 if(not initialized or pendingData)
@@ -73,26 +74,28 @@ namespace npos::driver::emulator
                     return true;
                 }
 
-                copyReceivedData(data, size);
+                received = copyReceivedData(data, size);
                 complete = true;
             }
 
             if(complete)
-                notifyInterrupt(Event::RECEIVE_COMPLETE);
+                notifyInterrupt(Channel::RECEIVE, Event::RECEIVE_COMPLETE, received);
 
             return true;
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* handler) override
+        void setInterruptHandler(npos::driver::Interrupt* handler, npos::driver::Channel channel = 0) override
         {
             std::lock_guard<std::mutex> lock(interruptMutex);
-            interruptHandler = handler;
+            if(channel < CHANNELS)
+                interruptHandlers[channel] = handler;
         }
 
-        void clearInterruptHandler() override
+        void clearInterruptHandler(npos::driver::Channel channel = 0) override
         {
             std::lock_guard<std::mutex> lock(interruptMutex);
-            interruptHandler = nullptr;
+            if(channel < CHANNELS)
+                interruptHandlers[channel] = nullptr;
         }
 
         void setPeer(InterconnectUart* peer)
@@ -115,6 +118,7 @@ namespace npos::driver::emulator
         bool receiveBytes(const uint8_t* data, size_t size)
         {
             bool complete = false;
+            size_t received = 0;
             {
                 std::lock_guard<std::mutex> lock(stateMutex);
                 if(not initialized)
@@ -125,7 +129,7 @@ namespace npos::driver::emulator
 
                 if(pendingData and not receivedData.empty())
                 {
-                    copyReceivedData(pendingData, pendingSize);
+                    received = copyReceivedData(pendingData, pendingSize);
                     pendingData = nullptr;
                     pendingSize = 0;
                     complete = true;
@@ -133,12 +137,12 @@ namespace npos::driver::emulator
             }
 
             if(complete)
-                notifyInterrupt(Event::RECEIVE_COMPLETE);
+                notifyInterrupt(Channel::RECEIVE, Event::RECEIVE_COMPLETE, received);
 
             return true;
         }
 
-        void copyReceivedData(uint8_t* data, size_t size)
+        size_t copyReceivedData(uint8_t* data, size_t size)
         {
             const auto count = std::min(size, receivedData.size());
             for(size_t i = 0; i < count; ++i)
@@ -147,15 +151,19 @@ namespace npos::driver::emulator
                 receivedData.pop_front();
             }
             std::memset(data + count, 0, size - count);
+            return count;
         }
 
-        void notifyInterrupt(Event event)
+        void notifyInterrupt(npos::driver::Channel channel, Event event, size_t value = 0)
         {
             std::lock_guard<std::mutex> lock(interruptMutex);
-            if(interruptHandler)
+            auto* handler = interruptHandlers[channel];
+
+            if(handler)
             {
-                interruptHandler->code = event;
-                interruptHandler->handled = true;
+                handler->code = event;
+                handler->value = value;
+                handler->handled = true;
             }
         }
 
@@ -166,6 +174,7 @@ namespace npos::driver::emulator
         uint8_t* pendingData = nullptr;
         size_t pendingSize = 0;
         std::deque<uint8_t> receivedData;
-        npos::driver::Interrupt* interruptHandler = nullptr;
+        static constexpr size_t CHANNELS = 2;
+        npos::driver::Interrupt* interruptHandlers[CHANNELS] = {};
     };
 }

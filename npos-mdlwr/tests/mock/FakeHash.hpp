@@ -58,8 +58,8 @@ namespace mock
             return complete(Event::DIGEST_COMPLETE);
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* value) override { handler = value; }
-        void clearInterruptHandler() override { handler = nullptr; }
+        void setInterruptHandler(npos::driver::Interrupt* value, npos::driver::Channel = 0) override { handler = value; }
+        void clearInterruptHandler(npos::driver::Channel = 0) override { handler = nullptr; }
 
         etl::vector<Call, 32> calls;
         etl::vector<uint8_t, MAX_FED> fed;

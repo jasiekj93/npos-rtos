@@ -24,7 +24,7 @@ void UartInterrupt::process(kernel::ipc::Message& message)
     if(request.getOperation() == sys::dev::msg::Transciever::Operation::READ)
     {
         auto buffer = etl::span<uint8_t>(request.getOutputBuffer().data(), request.getInputLength());
-        auto result = waitForInterrupt(uart, [buffer, this] { return uart.receiveIt(buffer.data(), buffer.size()); });
+        auto result = waitForInterrupt(uart, [buffer, this] { return uart.receiveIt(buffer.data(), buffer.size()); }, hal::UartInterrupt::Channel::RECEIVE);
 
         if(not result)
             return void(request.setStatus(sys::dev::Status::DEVICE_ERROR).setOutputLength(0));
@@ -34,7 +34,7 @@ void UartInterrupt::process(kernel::ipc::Message& message)
     else if(request.getOperation() == sys::dev::msg::Transciever::Operation::WRITE)
     {
         auto buffer = request.getInputBuffer();
-        auto result = waitForInterrupt(uart, [buffer, this] { return uart.transmitIt(buffer.data(), buffer.size()); });
+        auto result = waitForInterrupt(uart, [buffer, this] { return uart.transmitIt(buffer.data(), buffer.size()); }, hal::UartInterrupt::Channel::TRANSMIT);
 
         if(not result)
             return void(request.setStatus(sys::dev::Status::DEVICE_ERROR).setOutputLength(0));

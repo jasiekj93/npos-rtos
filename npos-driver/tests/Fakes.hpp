@@ -126,8 +126,8 @@ namespace fake
             return complete(Event::DIGEST_COMPLETE);
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* handler) override { interrupts.set(handler); }
-        void clearInterruptHandler() override { interrupts.clear(); }
+        void setInterruptHandler(npos::driver::Interrupt* handler, npos::driver::Channel = 0) override { interrupts.set(handler); }
+        void clearInterruptHandler(npos::driver::Channel = 0) override { interrupts.clear(); }
 
         bool initOk = true, startOk = true, accumulateOk = true, endOk = true;
         bool finishedAtOnce = false;
@@ -204,14 +204,21 @@ namespace fake
             return receiveOk;
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* handler) override { interrupts.set(handler); }
-        void clearInterruptHandler() override { interrupts.clear(); }
+        void setInterruptHandler(npos::driver::Interrupt* handler, npos::driver::Channel channel = 0) override { channelInterrupts(channel).set(handler); }
+        void clearInterruptHandler(npos::driver::Channel channel = 0) override { channelInterrupts(channel).clear(); }
 
         bool initOk = true, transmitOk = true, receiveOk = true;
         unsigned initCount = 0, deinitCount = 0, receiveCount = 0;
         uint8_t* receiveBuffer = nullptr;
         size_t receiveSize = 0;
         etl::vector<uint8_t, 16> transmitted;
-        Interrupts interrupts;
+        Interrupts rx;
+        Interrupts tx;
+
+    private:
+        Interrupts& channelInterrupts(npos::driver::Channel channel)
+        {
+            return channel == Channel::TRANSMIT ? tx : rx;
+        }
     };
 }

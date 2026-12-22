@@ -35,11 +35,7 @@ namespace npos::driver::emulator
             if(verbose)
                 std::cout << "Emulator: UartInterrupt transmitIt, size: " << size << std::endl;
 
-            if(interruptHandler)
-            {
-                interruptHandler->code = Event::TRANSMIT_COMPLETE;
-                interruptHandler->handled = true;
-            }
+            notifyInterrupt(Channel::TRANSMIT, Event::TRANSMIT_COMPLETE);
 
             return true;
         }
@@ -53,28 +49,41 @@ namespace npos::driver::emulator
 
                 std::cout << "Emulator: UartInterrupt receiveIt, size: " << size << std::endl;
 
-            if(interruptHandler)
-            {
-                interruptHandler->code = Event::RECEIVE_COMPLETE;
-                interruptHandler->value = size;
-                interruptHandler->handled = true;
-            }
+            notifyInterrupt(Channel::RECEIVE, Event::RECEIVE_COMPLETE, size);
 
             return true;
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* handler) override
+        void setInterruptHandler(npos::driver::Interrupt* handler, npos::driver::Channel channel = 0) override
         {
-            interruptHandler = handler;
+            if(channel < CHANNELS)
+                interruptHandlers[channel] = handler;
         }
 
-        void clearInterruptHandler() override
+        void clearInterruptHandler(npos::driver::Channel channel = 0) override
         {
-            interruptHandler = nullptr;
+            if(channel < CHANNELS)
+                interruptHandlers[channel] = nullptr;
         }
 
         bool initialized = false;
-        npos::driver::Interrupt* interruptHandler = nullptr;
         bool verbose;
+
+    private:
+        static constexpr size_t CHANNELS = 2;
+
+        void notifyInterrupt(npos::driver::Channel channel, Event event, size_t value = 0)
+        {
+            auto* handler = interruptHandlers[channel];
+
+            if(handler)
+            {
+                handler->code = event;
+                handler->value = value;
+                handler->handled = true;
+            }
+        }
+
+        npos::driver::Interrupt* interruptHandlers[CHANNELS] = {};
     };
 }

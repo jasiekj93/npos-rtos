@@ -17,8 +17,9 @@ namespace npos::console
      * what the terminal prints. It is the only writer of the device, the logs of the LogPort go out through it too.
      * The programs run in the fiber of this port.
      *
-     * The read waits for bytes, and a device that is being read can't be written, so the text put in the terminal
-     * by the LogPort goes out after the next typed byte.
+     * A device that waits for bytes in the read can't be written meanwhile, so the text put in the terminal by the
+     * LogPort goes out after the next typed byte. A device that answers at once (UartIntBuffered) is polled
+     * every tick, so the text goes out at once.
      */
     class Port : public kernel::ipc::Port, public Terminal::Output
     {

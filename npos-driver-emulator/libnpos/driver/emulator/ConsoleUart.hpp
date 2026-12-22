@@ -77,7 +77,7 @@ namespace npos::driver::emulator
             std::fwrite(data, 1, size, stdout);
             std::fflush(stdout);
 
-            notifyInterrupt(Event::TRANSMIT_COMPLETE);
+            notifyInterrupt(Channel::TRANSMIT, Event::TRANSMIT_COMPLETE);
             return true;
         }
 
@@ -94,20 +94,21 @@ namespace npos::driver::emulator
             return true;
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* handler) override
+        void setInterruptHandler(npos::driver::Interrupt* handler, npos::driver::Channel channel = 0) override
         {
             std::lock_guard<std::mutex> lock(interruptMutex);
-            interruptHandler = handler;
+            if(channel < CHANNELS)
+                interruptHandlers[channel] = handler;
         }
 
-        void clearInterruptHandler() override
+        void clearInterruptHandler(npos::driver::Channel channel = 0) override
         {
             std::lock_guard<std::mutex> lock(interruptMutex);
-            interruptHandler = nullptr;
+            if(channel < CHANNELS)
+                interruptHandlers[channel] = nullptr;
         }
 
         bool initialized = false;
-        npos::driver::Interrupt* interruptHandler = nullptr;
 
     private:
         void readInput()
@@ -181,7 +182,7 @@ namespace npos::driver::emulator
                     }
                 }
 
-                notifyInterrupt(event, received);
+                notifyInterrupt(Channel::RECEIVE, event, received);
             }
         }
 
@@ -198,24 +199,28 @@ namespace npos::driver::emulator
             }
 
             if(hasPending)
-                notifyInterrupt(event);
+                notifyInterrupt(Channel::RECEIVE, event);
         }
 
-        void notifyInterrupt(Event event, size_t received = 0)
+        void notifyInterrupt(npos::driver::Channel channel, Event event, size_t received = 0)
         {
             std::lock_guard<std::mutex> lock(interruptMutex);
+            auto* handler = interruptHandlers[channel];
 
-            if(interruptHandler)
+            if(handler)
             {
-                interruptHandler->code = event;
-                interruptHandler->handled = true;
-                interruptHandler->value = received;
+                handler->code = event;
+                handler->value = received;
+                handler->handled = true;
             }
         }
 
         std::mutex stateMutex;
         std::condition_variable stateChanged;
+        static constexpr size_t CHANNELS = 2;
+
         std::mutex interruptMutex;
+        npos::driver::Interrupt* interruptHandlers[CHANNELS] = {};
         std::thread reader;
         std::atomic<bool> stopReader{false};
         bool inputEnded = false;

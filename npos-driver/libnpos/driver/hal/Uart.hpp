@@ -15,6 +15,12 @@ namespace npos::driver::hal
     class UartInterrupt : public Interruptable
     {
     public:
+        enum Channel : driver::Channel
+        {
+            RECEIVE = 0,
+            TRANSMIT
+        };
+
         enum Event : Interrupt::Code
         {
             TRANSMIT_COMPLETE = 0,

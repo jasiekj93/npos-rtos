@@ -90,12 +90,13 @@ namespace npos::driver::emulator
             return true;
         }
 
-        void setInterruptHandler(npos::driver::Interrupt* handler) override
+        // A single channel, the argument is ignored
+        void setInterruptHandler(npos::driver::Interrupt* handler, npos::driver::Channel = 0) override
         {
             interruptHandler = handler;
         }
 
-        void clearInterruptHandler() override
+        void clearInterruptHandler(npos::driver::Channel = 0) override
         {
             interruptHandler = nullptr;
         }

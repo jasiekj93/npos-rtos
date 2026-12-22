@@ -271,14 +271,14 @@ TEST(UartInterruptDriver, WritesWhenTheTransmissionCompletes)
         open(device, "/dev/uart");
         status = transciever::write(device, data);
     }, [&] {
-        raise([&] { return uart.interrupts.fire(hal::UartInterrupt::TRANSMIT_COMPLETE); });
+        raise([&] { return uart.tx.fire(hal::UartInterrupt::TRANSMIT_COMPLETE); });
     });
 
     CHECK(rig.finished);
     CHECK_EQUAL(Status::SUCCESS, status);
     CHECK_EQUAL(3, uart.transmitted.size());
     CHECK_EQUAL(8, uart.transmitted[1]);
-    CHECK(not uart.interrupts.hasHandler());
+    CHECK(not uart.tx.hasHandler());
 }
 
 TEST(UartInterruptDriver, ReadsAsMuchAsTheHardwareReports)
@@ -292,10 +292,10 @@ TEST(UartInterruptDriver, ReadsAsMuchAsTheHardwareReports)
         open(device, "/dev/uart");
         status = transciever::read(device, 4, buffer, bytesRead);
     }, [&] {
-        raise([&] { return uart.receiveBuffer != nullptr and uart.interrupts.hasHandler(); });
+        raise([&] { return uart.receiveBuffer != nullptr and uart.rx.hasHandler(); });
         uart.receiveBuffer[0] = 0x11;
         uart.receiveBuffer[1] = 0x22;
-        uart.interrupts.fire(hal::UartInterrupt::RECEIVE_COMPLETE, 2);
+        uart.rx.fire(hal::UartInterrupt::RECEIVE_COMPLETE, 2);
     });
 
     CHECK(rig.finished);
@@ -317,7 +317,7 @@ TEST(UartInterruptDriver, ReportsAnErrorOfTheHardware)
         open(device, "/dev/uart");
         status = transciever::read(device, 4, buffer, bytesRead);
     }, [&] {
-        raise([&] { return uart.interrupts.fire(hal::UartInterrupt::ERROR); });
+        raise([&] { return uart.rx.fire(hal::UartInterrupt::ERROR); });
     });
 
     CHECK_EQUAL(Status::DEVICE_ERROR, status);
@@ -335,7 +335,7 @@ TEST(UartInterruptDriver, AnEventOfTheOtherDirectionIsAnError)
         open(device, "/dev/uart");
         status = transciever::read(device, 4, buffer, bytesRead);
     }, [&] {
-        raise([&] { return uart.interrupts.fire(hal::UartInterrupt::TRANSMIT_COMPLETE); });
+        raise([&] { return uart.rx.fire(hal::UartInterrupt::TRANSMIT_COMPLETE); });
     });
 
     CHECK_EQUAL(Status::DEVICE_ERROR, status);
@@ -360,7 +360,8 @@ TEST(UartInterruptDriver, ReportsAHardwareThatDoesNotStart)
     CHECK(rig.finished);
     CHECK_EQUAL(Status::DEVICE_ERROR, written);
     CHECK_EQUAL(Status::DEVICE_ERROR, read);
-    CHECK(not uart.interrupts.hasHandler());
+    CHECK(not uart.rx.hasHandler());
+    CHECK(not uart.tx.hasHandler());
 }
 
 namespace
@@ -368,10 +369,11 @@ namespace
     class Source : public Interruptable
     {
     public:
-        void setInterruptHandler(Interrupt* handler) override { interrupts.set(handler); }
-        void clearInterruptHandler() override { interrupts.clear(); }
+        void setInterruptHandler(Interrupt* handler, Channel channel = 0) override { interrupts.set(handler); lastChannel = channel; }
+        void clearInterruptHandler(Channel channel = 0) override { interrupts.clear(); lastChannel = channel; }
 
         fake::Interrupts interrupts;
+        Channel lastChannel = 0;
     };
 
     using Result = etl::optional<Interrupt>;
@@ -381,13 +383,14 @@ namespace
     bool startSawHandler = false;
     Result result;
     bool waiterFinished = false;
+    Channel waitChannel = 0;
 
     void waiterEntry(void*)
     {
         result = waitForInterrupt(source, [] {
             startSawHandler = source.interrupts.hasHandler();
             return startResult;
-        });
+        }, waitChannel);
         waiterFinished = true;
     }
 
@@ -411,6 +414,7 @@ TEST_GROUP(WaitForInterrupt)
         startSawHandler = false;
         result = etl::nullopt;
         waiterFinished = false;
+        waitChannel = 0;
         scheduler.add(waiter);
     }
 };
@@ -447,4 +451,14 @@ TEST(WaitForInterrupt, DoesNotWaitWhenTheStartFails)
     CHECK(not result.has_value());
     CHECK_EQUAL(1, source.interrupts.clearCount);
     CHECK(not source.interrupts.hasHandler());
+}
+
+TEST(WaitForInterrupt, UsesTheGivenChannelToSetAndToClearTheHandler)
+{
+    waitChannel = 1;
+    scheduler.add(isr);
+    scheduler.run();
+
+    CHECK(waiterFinished);
+    CHECK_EQUAL(1, source.lastChannel);
 }

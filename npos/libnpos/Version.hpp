@@ -41,8 +41,8 @@ namespace npos
     };
 
     constexpr Version::Major VERSION_MAJOR = 0;
-    constexpr Version::Minor VERSION_MINOR = 2;
-    constexpr Version::Patch VERSION_PATCH = 2;
+    constexpr Version::Minor VERSION_MINOR = 3;
+    constexpr Version::Patch VERSION_PATCH = 0;
 
     constexpr Version VERSION = { VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH };
 

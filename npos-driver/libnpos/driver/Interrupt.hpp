@@ -10,13 +10,15 @@
 
 namespace npos::driver
 {
+    using Channel = uint8_t;
+
     struct Interrupt
     {
         using Code = uint8_t;
         using Value = uint32_t;
 
-        Code code = 0;
-        Value value = 0;
+        volatile Code code = 0;
+        volatile Value value = 0;
         volatile bool handled = false;
     };
 
@@ -25,7 +27,7 @@ namespace npos::driver
     public:
         virtual ~Interruptable() = default;
 
-        virtual void setInterruptHandler(Interrupt*) = 0;
-        virtual void clearInterruptHandler() = 0;
+        virtual void setInterruptHandler(Interrupt*, Channel = 0) = 0;
+        virtual void clearInterruptHandler(Channel = 0) = 0;
     };
 }
