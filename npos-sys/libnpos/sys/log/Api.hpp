@@ -14,4 +14,9 @@ namespace npos::sys::log
     extern kernel::ipc::PortId recipient;
 
     LogStream write(Level level);
+
+    inline LogStream debug() { return write(Level::DEBUG); }
+    inline LogStream info() { return write(Level::INFO); }
+    inline LogStream warning() { return write(Level::WARNING); }
+    inline LogStream error() { return write(Level::ERROR); }
 }
