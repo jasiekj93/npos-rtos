@@ -19,6 +19,12 @@ Port::Port(etl::string_view name, etl::span<uint32_t> stack, MessageQueueInt& me
 
 void Port::send(Message& message, PortId recipient)
 {
+    if(recipient == this->id and recipient != NULL_PORT)
+    {
+        message.output.status = Message::RECIPIENT_IS_SENDER;
+        return;
+    }
+
     message.sender = id;
 
     if(SystemBus::send(&message, recipient))

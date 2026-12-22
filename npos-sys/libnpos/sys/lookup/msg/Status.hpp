@@ -20,5 +20,6 @@ namespace npos::sys::lookup::msg
         CALLER_NOT_A_PORT,          // api functions can be called only from process() of a port
         UNKNOWN_REQUEST = 0xFD,
         LOOKUP_UNAVAILABLE = kernel::ipc::Message::RECIPIENT_NOT_FOUND,   // the Lookup port does not run (yet)
+        CALLER_IS_LOOKUP = kernel::ipc::Message::RECIPIENT_IS_SENDER,     // the Lookup port can't send requests to itself
     };
 }

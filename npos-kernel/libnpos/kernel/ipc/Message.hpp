@@ -21,6 +21,7 @@ namespace npos::kernel::ipc
 
         static constexpr Status RECIPIENT_NOT_FOUND = 255;
         static constexpr Status MESSAGE_NOT_SUPPORTED = 254;
+        static constexpr Status RECIPIENT_IS_SENDER = 253;
 
         struct Input
         {

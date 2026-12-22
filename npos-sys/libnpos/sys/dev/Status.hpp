@@ -23,6 +23,7 @@ namespace npos::sys::dev
         ALREADY_OPENED,
         NO_DEVICE,
         SYSTEM_ERROR,
-        NOT_SUPPORTED = kernel::ipc::Message::MESSAGE_NOT_SUPPORTED 
+        NOT_SUPPORTED = kernel::ipc::Message::MESSAGE_NOT_SUPPORTED,
+        RECIPIENT_IS_SENDER = kernel::ipc::Message::RECIPIENT_IS_SENDER
     };
 }

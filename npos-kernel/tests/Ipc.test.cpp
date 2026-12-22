@@ -86,6 +86,14 @@ namespace
         clientStatus = message.output.status;
     }
 
+    void askMyself(FnPort& port)
+    {
+        ipc::Message message{};
+
+        port.send(message, port.getId());
+        clientStatus = message.output.status;
+    }
+
     void askInTurns(FnPort& port)
     {
         ipc::Message first{}, second{};
@@ -288,6 +296,18 @@ TEST(Ipc, SendToAPortThatDoesNotExistReportsRecipientNotFoundWithoutBlocking)
     rig.scheduler.run();
 
     CHECK_EQUAL(ipc::Message::RECIPIENT_NOT_FOUND, clientStatus);
+}
+
+TEST(Ipc, SendToItselfReportsRecipientIsSenderWithoutBlocking)
+{
+    Rig rig;
+    FnPort client("client", askMyself, 3);
+    rig.add(client);
+    clientStatus = ipc::Message::RECIPIENT_NOT_FOUND;
+
+    rig.scheduler.run();
+
+    CHECK_EQUAL(ipc::Message::RECIPIENT_IS_SENDER, clientStatus);
 }
 
 TEST(Ipc, AClientCanAskTheSameServerManyTimes)

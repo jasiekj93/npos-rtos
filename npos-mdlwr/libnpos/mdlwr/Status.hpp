@@ -31,6 +31,7 @@ namespace npos::mdlwr
 
         NOT_SUPPORTED = kernel::ipc::Message::MESSAGE_NOT_SUPPORTED,
         RECIPIENT_NOT_FOUND = kernel::ipc::Message::RECIPIENT_NOT_FOUND,
+        RECIPIENT_IS_SENDER = kernel::ipc::Message::RECIPIENT_IS_SENDER,
     };
 
     Status fromFsStatus(sys::fs::Status fsStatus);

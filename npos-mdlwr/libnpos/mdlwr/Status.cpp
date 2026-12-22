@@ -21,6 +21,7 @@ namespace npos::mdlwr
             case sys::fs::Status::CROSS_FILESYSTEM: return Status::CROSS_FILESYSTEM;
             case sys::fs::Status::MESSAGE_NOT_SUPPORTED: return Status::NOT_SUPPORTED;
             case sys::fs::Status::RECIPIENT_NOT_FOUND: return Status::RECIPIENT_NOT_FOUND;
+            case sys::fs::Status::RECIPIENT_IS_SENDER: return Status::RECIPIENT_IS_SENDER;
             default: return Status::NOT_SUPPORTED;
         }
     }
@@ -41,6 +42,7 @@ namespace npos::mdlwr
             case sys::dev::Status::NO_DEVICE: return Status::NO_DEVICE;
             case sys::dev::Status::SYSTEM_ERROR: return Status::SYSTEM_ERROR;
             case sys::dev::Status::NOT_SUPPORTED: return Status::NOT_SUPPORTED;
+            case sys::dev::Status::RECIPIENT_IS_SENDER: return Status::RECIPIENT_IS_SENDER;
             default: return Status::NOT_SUPPORTED;
         }
     }
@@ -71,6 +73,7 @@ namespace npos::mdlwr
             case Status::CROSS_FILESYSTEM: return "different filesystems";
             case Status::NOT_SUPPORTED: return "not supported";
             case Status::RECIPIENT_NOT_FOUND: return "service not available";
+            case Status::RECIPIENT_IS_SENDER: return "a port cannot send to itself";
             default: return "unknown error";
         }
     }
